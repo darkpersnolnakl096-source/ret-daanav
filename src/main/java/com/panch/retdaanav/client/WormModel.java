@@ -27,7 +27,7 @@ public class WormModel extends CreatureModel {
         for (int i = 0; i < COUNT; i++) {
             float s = i * STEP;
             // rear up a little, then plunge straight down
-            float angle = s < 60 ? 45.0F * smooth(s / 60.0F) : s < 210 ? 45.0F - 135.0F * smooth((s - 60.0F) / 150.0F) : -90.0F;
+            float angle = s < 130 ? 32.0F * smooth(s / 130.0F) : s < 470 ? 32.0F - 122.0F * smooth((s - 130.0F) / 340.0F) : -90.0F;
             DIVE_U[i] = u;
             DIVE_H[i] = h;
             DIVE_A[i] = angle * DEG;
@@ -83,26 +83,26 @@ public class WormModel extends CreatureModel {
     /** Coming out of the sand: straight up from below, then arching over towards the front. */
     private static Point erupt(float travelled, float b) {
         float s = travelled - b;          // position along the path, 0 = ground level
-        if (s <= 0) return new Point(-70.0F, s, 90.0F * DEG);
-        float radius = 120.0F, arc = radius * (float) Math.PI / 2.0F;
+        if (s <= 0) return new Point(-110.0F, s, 90.0F * DEG);
+        float radius = 180.0F, arc = radius * (float) Math.PI / 2.0F;
         if (s < arc) {
             float a = s / radius;
-            return new Point(-70.0F + radius * (1.0F - (float) Math.cos(a)), radius * (float) Math.sin(a), 90.0F * DEG - a);
+            return new Point(-110.0F + radius * (1.0F - (float) Math.cos(a)), radius * (float) Math.sin(a), 90.0F * DEG - a);
         }
-        return new Point(50.0F + (s - arc), radius, 0);
+        return new Point(-110.0F + radius + (s - arc), radius, 0);
     }
 
     private Point pose(CreatureState state, float b) {
         float t = state.phaseTime;
         switch (state.phase) {
             case SandWorm.DIVE -> {
-                float travel = (BODY + 330.0F) * Math.min(1.0F, t / SandWorm.DIVE_TICKS);
+                float travel = (BODY + 650.0F) * Math.min(1.0F, t / SandWorm.DIVE_TICKS);
                 Point p = dive(travel - b);
                 float from = state.previousPhase == SandWorm.ATTACK || state.previousPhase == SandWorm.ERUPT ? 1.0F : 0.0F;
                 return ground(b, from).mix(p, smooth(t / 10.0F));
             }
             case SandWorm.ERUPT -> {
-                float travel = 330.0F * smooth(t / (SandWorm.ERUPT_TICKS * 0.8F));
+                float travel = 420.0F * smooth(t / (SandWorm.ERUPT_TICKS * 0.8F));
                 Point p = erupt(travel, b);
                 return p.mix(ground(b, 1.0F), smooth((t - SandWorm.ERUPT_TICKS * 0.6F) / (SandWorm.ERUPT_TICKS * 0.4F)));
             }
