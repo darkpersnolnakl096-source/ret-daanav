@@ -1,0 +1,17 @@
+name: Probe
+on:
+  push:
+    branches: [probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { java-version: '25', distribution: temurin }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: |
+          chmod +x gradlew && ./gradlew compileJava --no-configuration-cache -q
+          CP=$(find ~/.gradle .gradle -name '*.jar' -path '*minecraft*' | grep 1.21.11 | grep -v sources | tr '\n' ':')
+          echo "$CP" | tr : '\n'
+          for c in net.minecraft.client.renderer.fog.FogData net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment net.minecraft.client.renderer.fog.environment.FogEnvironment net.minecraft.client.renderer.fog.FogRenderer; do echo "=== $c"; javap -p -s -classpath "$CP" $c | grep -v '^\s*descriptor: [IFZJ]' ; done
