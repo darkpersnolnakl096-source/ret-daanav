@@ -12,6 +12,8 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -21,6 +23,8 @@ public abstract class Creature extends Mob {
             SynchedEntityData.defineId(Creature.class, EntityDataSerializers.BOOLEAN);
     protected final Spec spec;
     protected int cooldown;
+    /** The place this creature lives around, or null. */
+    protected Vec3 home;
 
     protected Creature(EntityType<? extends Creature> type, Level level, Spec spec) {
         super(type, level);
@@ -45,6 +49,24 @@ public abstract class Creature extends Mob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(ATTACKING, false);
+    }
+
+    public void setHome(Vec3 home) {
+        this.home = home;
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        if (this.home != null) {
+            output.store("Home", Vec3.CODEC, this.home);
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.home = input.read("Home", Vec3.CODEC).orElse(null);
     }
 
     public boolean attacking() {

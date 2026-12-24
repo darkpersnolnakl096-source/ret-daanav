@@ -28,7 +28,7 @@ public class RetDaanavClient implements ClientModInitializer {
         add(RetDaanavMod.SAND_WORM, "ret_daanav", 2.1F, 5.0F, WormModel::new);
         add(RetDaanavMod.DRAGON, "ajgar_dragon", 3.0F, 6.0F, CreatureModel::new);
         add(RetDaanavMod.GIDDH, "giddh", 1.2F, 0.6F, CreatureModel::new);
-        add(RetDaanavMod.LEVIATHAN, "leviathan", 3.0F, 5.0F, CreatureModel::new);
+        add(RetDaanavMod.LEVIATHAN, "leviathan", 2.2F, 5.0F, LeviathanModel::new);
         add(RetDaanavMod.SHARK, "shark", 1.6F, 1.5F, CreatureModel::new);
         add(RetDaanavMod.WHALE, "whale", 3.0F, 5.0F, CreatureModel::new);
         add(RetDaanavMod.OCTOPUS, "octopus", 2.0F, 2.0F, CreatureModel::new);

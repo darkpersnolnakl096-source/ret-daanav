@@ -21,6 +21,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -37,6 +39,7 @@ public class SandWorm extends Monster {
     public int previousPhase;
     private int lastPhase;
     private float roamYaw;
+    private Vec3 home;
 
     public SandWorm(EntityType<? extends SandWorm> type, Level level) {
         super(type, level);
@@ -80,6 +83,24 @@ public class SandWorm extends Monster {
         }
     }
 
+    public void setHome(Vec3 home) {
+        this.home = home;
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        if (this.home != null) {
+            output.store("Home", Vec3.CODEC, this.home);
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.home = input.read("Home", Vec3.CODEC).orElse(null);
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -102,6 +123,12 @@ public class SandWorm extends Monster {
                 EntitySelector.NO_CREATIVE_OR_SPECTATOR);
         if (prey != null && !isDesert(level, prey.blockPosition())) {
             prey = null;
+        }
+        if (prey != null && this.home != null && prey.position().distanceTo(this.home) > 140.0) {
+            prey = null;
+        }
+        if (prey == null && this.home != null && this.position().distanceTo(this.home) > 80.0) {
+            this.roamYaw = yawTo(this.home.x, this.home.z);
         }
         switch (phase()) {
             case ROAM -> {

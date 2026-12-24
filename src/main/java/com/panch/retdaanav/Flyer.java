@@ -7,15 +7,12 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 /** Circles its home, then swoops at prey and climbs back up. */
 public class Flyer extends Creature {
-    private final double radius, height;
+    private double radius, height;
     private final boolean breathesFire;
-    private Vec3 home;
     private double angle;
     private int rest = 100, swoop;
 
@@ -30,6 +27,11 @@ public class Flyer extends Creature {
     protected void customServerAiStep(ServerLevel level) {
         if (this.home == null) {
             this.home = this.position();
+        }
+        if (this.breathesFire && BossHomes.DRAGON_NEST.distanceTo(this.home) < 1.0) {
+            // stays close around its own nest
+            this.radius = 30;
+            this.height = 24;
         }
         if (this.cooldown > 0) {
             this.cooldown--;
@@ -86,19 +88,5 @@ public class Flyer extends Creature {
             prey.igniteForSeconds(4.0F);
             prey.hurtServer(level, this.damageSources().mobAttack(this), 5.0F);
         }
-    }
-
-    @Override
-    protected void addAdditionalSaveData(ValueOutput output) {
-        super.addAdditionalSaveData(output);
-        if (this.home != null) {
-            output.store("Home", Vec3.CODEC, this.home);
-        }
-    }
-
-    @Override
-    protected void readAdditionalSaveData(ValueInput input) {
-        super.readAdditionalSaveData(input);
-        this.home = input.read("Home", Vec3.CODEC).orElse(null);
     }
 }
