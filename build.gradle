@@ -187,3 +187,6 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// lets the CI smoke test type commands into the server console
+tasks.matching { it.name == 'runServer' }.configureEach { standardInput = System.in }
