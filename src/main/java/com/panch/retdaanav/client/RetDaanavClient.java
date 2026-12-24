@@ -1,17 +1,14 @@
 package com.panch.retdaanav.client;
 
 import com.panch.retdaanav.RetDaanavMod;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 
-@Mod(value = RetDaanavMod.MODID, dist = Dist.CLIENT)
-public class RetDaanavClient {
-    public RetDaanavClient(IEventBus bus) {
-        bus.addListener(EntityRenderersEvent.RegisterLayerDefinitions.class,
-                e -> e.registerLayerDefinition(SandWormModel.LAYER, SandWormModel::createBodyLayer));
-        bus.addListener(EntityRenderersEvent.RegisterRenderers.class,
-                e -> e.registerEntityRenderer(RetDaanavMod.SAND_WORM.get(), SandWormRenderer::new));
+public class RetDaanavClient implements ClientModInitializer {
+    @Override
+    public void onInitializeClient() {
+        EntityModelLayerRegistry.registerModelLayer(SandWormModel.LAYER, SandWormModel::createBodyLayer);
+        EntityRendererRegistry.register(RetDaanavMod.SAND_WORM, SandWormRenderer::new);
     }
 }

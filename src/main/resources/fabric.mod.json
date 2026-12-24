@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "retdaanav",
+  "version": "${version}",
+  "name": "Ret Daanav",
+  "description": "Panch Pradesh: the sand worm of the desert.",
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.panch.retdaanav.RetDaanavMod"],
+    "client": ["com.panch.retdaanav.client.RetDaanavClient"]
+  },
+  "depends": { "fabricloader": ">=0.18", "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
+}
