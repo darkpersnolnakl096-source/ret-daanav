@@ -24,13 +24,18 @@ jobs:
           for i in $(seq 90); do grep -q 'Done (' server.log && break; sleep 5; done
           echo 'forceload add -32 -32 32 32' >&3
           sleep 5
-          echo 'summon retdaanav:ret_daanav 0 -60 0' >&3
-          sleep 40
-          echo 'data get entity @e[type=retdaanav:ret_daanav,limit=1] Pos' >&3
+          echo 'fill -20 -60 -20 20 -45 20 water' >&3
+          for n in ret_daanav ajgar_dragon giddh leviathan shark whale octopus narangi_machhli neeli_machhli pari_machhli gubbara_machhli lalten_machhli; do
+            echo "summon retdaanav:$n 0 -55 0" >&3; sleep 1
+          done
+          sleep 45
+          for n in ret_daanav ajgar_dragon giddh leviathan shark whale octopus narangi_machhli lalten_machhli; do
+            echo "data get entity @e[type=retdaanav:$n,limit=1] Pos" >&3; sleep 1
+          done
           sleep 5
           echo 'stop' >&3
           wait
-          grep -E 'Done \(|Summoned|entity data|No entity|Exception' server.log | head -30
+          grep -E 'Done \(|Summoned|entity data|No entity|Exception' server.log | head -60
           grep -q 'has the following entity data' server.log
           ! grep -qE 'ReportedException|Encountered an unexpected exception|This crash report' server.log
       - name: Publish release

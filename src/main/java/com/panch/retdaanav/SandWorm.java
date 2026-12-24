@@ -27,12 +27,15 @@ import net.minecraft.world.phys.Vec3;
 /** Roam on the sand, dive, travel underground, burst out next to the player. No blocks are changed. */
 public class SandWorm extends Monster {
     public static final int ROAM = 0, DIVE = 1, UNDER = 2, ERUPT = 3, ATTACK = 4;
-    public static final int DIVE_TICKS = 40, ERUPT_TICKS = 30, ATTACK_TICKS = 100;
+    public static final int DIVE_TICKS = 80, ERUPT_TICKS = 50, ATTACK_TICKS = 100;
     private static final EntityDataAccessor<Integer> PHASE =
             SynchedEntityData.defineId(SandWorm.class, EntityDataSerializers.INT);
 
     /** Ticks spent in the current phase, counted on both sides. */
     public int phaseTicks;
+    /** The phase before this one, so the client can blend between poses. */
+    public int previousPhase;
+    private int lastPhase;
     private float roamYaw;
 
     public SandWorm(EntityType<? extends SandWorm> type, Level level) {
@@ -71,6 +74,8 @@ public class SandWorm extends Monster {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (PHASE.equals(key)) {
+            this.previousPhase = this.lastPhase;
+            this.lastPhase = phase();
             this.phaseTicks = 0;
         }
     }
@@ -134,7 +139,9 @@ public class SandWorm extends Monster {
                 }
             }
             case DIVE -> {
-                sand(level, this.getX(), this.getZ(), 60, 4.0);
+                double rad = Math.toRadians(this.getYRot());
+                double ahead = Math.min(20.0, this.phaseTicks * 0.8);
+                sand(level, this.getX() - Math.sin(rad) * ahead, this.getZ() + Math.cos(rad) * ahead, 70, 4.0);
                 if (this.phaseTicks >= DIVE_TICKS) {
                     setPhase(UNDER);
                 }
@@ -162,8 +169,10 @@ public class SandWorm extends Monster {
                 }
             }
             case ERUPT -> {
-                if (this.phaseTicks < 15) {
-                    sand(level, this.getX(), this.getZ(), 150, 5.0);
+                if (this.phaseTicks < 35) {
+                    double rad = Math.toRadians(this.getYRot());
+                    sand(level, this.getX() + Math.sin(rad) * 16.0, this.getZ() - Math.cos(rad) * 16.0, 120, 5.0);
+                    sand(level, this.getX(), this.getZ(), 40, 5.0);
                 }
                 if (this.phaseTicks >= ERUPT_TICKS) {
                     setPhase(prey != null && distanceFlat(prey) <= 16 ? ATTACK : ROAM);
@@ -245,6 +254,6 @@ public class SandWorm extends Monster {
     }
 
     public AABB visualBox() {
-        return this.getBoundingBox().inflate(60.0, 20.0, 60.0);
+        return this.getBoundingBox().inflate(110.0, 40.0, 110.0);
     }
 }

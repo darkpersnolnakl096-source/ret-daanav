@@ -1,0 +1,117 @@
+package com.panch.retdaanav;
+
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Shared base for the swimmers and flyers: moves itself, no vanilla path finding. */
+public abstract class Creature extends Mob {
+    private static final EntityDataAccessor<Boolean> ATTACKING =
+            SynchedEntityData.defineId(Creature.class, EntityDataSerializers.BOOLEAN);
+    protected final Spec spec;
+    protected int cooldown;
+
+    protected Creature(EntityType<? extends Creature> type, Level level, Spec spec) {
+        super(type, level);
+        this.spec = spec;
+        this.noPhysics = true;
+        this.setNoGravity(true);
+        if (spec.boss()) {
+            this.setPersistenceRequired();
+            this.xpReward = 300;
+        }
+    }
+
+    public static AttributeSupplier.Builder attributes(Spec spec) {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, spec.health())
+                .add(Attributes.ATTACK_DAMAGE, spec.damage())
+                .add(Attributes.KNOCKBACK_RESISTANCE, spec.boss() ? 1.0 : 0.2)
+                .add(Attributes.FOLLOW_RANGE, spec.sight());
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ATTACKING, false);
+    }
+
+    public boolean attacking() {
+        return this.entityData.get(ATTACKING);
+    }
+
+    protected void setAttacking(boolean value) {
+        this.entityData.set(ATTACKING, value);
+    }
+
+    @Override
+    public void travel(Vec3 input) {
+        this.setDeltaMovement(Vec3.ZERO);
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return !spec.boss();
+    }
+
+    @Override
+    public boolean isPushable() {
+        return !spec.boss();
+    }
+
+    /** Who this creature wants to attack right now, or null. */
+    protected LivingEntity prey(ServerLevel level) {
+        LivingEntity hurtBy = this.getLastHurtByMob();
+        if (spec.temper() == Spec.Temper.PEACEFUL) {
+            return null;
+        }
+        if (hurtBy != null && hurtBy.isAlive() && this.distanceTo(hurtBy) < spec.sight()
+                && !(hurtBy instanceof Player p && (p.isCreative() || p.isSpectator()))) {
+            return hurtBy;
+        }
+        if (spec.temper() != Spec.Temper.HUNTS) {
+            return null;
+        }
+        return level.getNearestPlayer(this.getX(), this.getY(), this.getZ(), spec.sight(),
+                EntitySelector.NO_CREATIVE_OR_SPECTATOR);
+    }
+
+    protected boolean tryBite(ServerLevel level, LivingEntity target) {
+        if (this.cooldown > 0 || this.distanceTo(target) > spec.reach()) {
+            return false;
+        }
+        this.cooldown = 30;
+        if (target.hurtServer(level, this.damageSources().mobAttack(this), (float) spec.damage())) {
+            Vec3 away = target.position().subtract(this.position()).normalize();
+            target.push(away.x * 0.8, 0.4, away.z * 0.8);
+            target.hurtMarked = true;
+        }
+        return true;
+    }
+
+    /** Turn smoothly towards a direction and tilt up or down with it. */
+    protected void faceMotion(double dx, double dy, double dz, float turn) {
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float next = this.getYRot() + Math.max(-turn, Math.min(turn, net.minecraft.util.Mth.wrapDegrees(yaw - this.getYRot())));
+        this.setYRot(next);
+        this.yBodyRot = next;
+        this.yHeadRot = next;
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        this.setXRot(Math.max(-45.0F, Math.min(45.0F, pitch)));
+    }
+
+    public AABB visualBox() {
+        return this.getBoundingBox().inflate(spec.boss() ? 70.0 : 25.0);
+    }
+}

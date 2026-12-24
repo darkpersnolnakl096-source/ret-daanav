@@ -1,4 +1,5 @@
-# Ret Daanav
-Sand worm mod for Fabric 1.21.11 (needs Fabric API).
+# Panch Pradesh creatures (Fabric 1.21.11)
+Get the jar from **Releases**, put it in `.minecraft/mods` together with Fabric API.
 
-Download the jar from the **Releases** page, put it in `.minecraft/mods`, then in a desert: `/summon retdaanav:ret_daanav`
+Summon with `/summon retdaanav:<name>`: ret_daanav, ajgar_dragon, giddh, leviathan, shark, whale, octopus,
+narangi_machhli, neeli_machhli, pari_machhli, gubbara_machhli, lalten_machhli.
