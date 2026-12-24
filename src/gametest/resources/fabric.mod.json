@@ -1,0 +1,2 @@
+{"schemaVersion":1,"id":"retdaanav-shots","version":"1","environment":"*",
+ "entrypoints":{"fabric-client-gametest":["com.panch.shots.Shots"]}}

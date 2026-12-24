@@ -16,3 +16,13 @@ processResources {
 }
 tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
 tasks.matching { it.name == 'runServer' }.configureEach { standardInput = System.in }
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'retdaanav-shots'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
