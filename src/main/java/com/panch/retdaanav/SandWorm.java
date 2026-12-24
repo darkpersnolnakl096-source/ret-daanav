@@ -65,7 +65,7 @@ public class SandWorm extends Monster {
         return this.entityData.get(PHASE);
     }
 
-    private void setPhase(int phase) {
+    public void setPhase(int phase) {
         this.entityData.set(PHASE, phase);
         this.phaseTicks = 0;
     }
