@@ -1,0 +1,30 @@
+{
+ "ambient.wind_soft": {
+  "sounds": [
+   "retdaanav:ambient/wind_soft"
+  ]
+ },
+ "ambient.wind_storm": {
+  "sounds": [
+   "retdaanav:ambient/wind_storm"
+  ]
+ },
+ "ambient.bird": {
+  "sounds": [
+   "retdaanav:ambient/bird1",
+   "retdaanav:ambient/bird2",
+   "retdaanav:ambient/bird3",
+   "retdaanav:ambient/bird4"
+  ]
+ },
+ "ambient.crickets": {
+  "sounds": [
+   "retdaanav:ambient/crickets"
+  ]
+ },
+ "ambient.waves": {
+  "sounds": [
+   "retdaanav:ambient/waves"
+  ]
+ }
+}

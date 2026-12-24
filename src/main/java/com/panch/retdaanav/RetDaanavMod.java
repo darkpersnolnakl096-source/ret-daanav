@@ -81,6 +81,7 @@ public class RetDaanavMod implements ModInitializer {
         }
         spawns();
         BossHomes.register();
+        PanchCommand.register();
     }
 
     private static void spawns() {

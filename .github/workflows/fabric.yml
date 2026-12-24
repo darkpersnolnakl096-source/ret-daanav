@@ -1,5 +1,7 @@
 name: Build Fabric mod
-on: [push]
+on:
+  push:
+    branches: [fabric]
 permissions:
   contents: write
 jobs:
@@ -32,10 +34,12 @@ jobs:
           for n in ret_daanav ajgar_dragon giddh leviathan shark whale octopus narangi_machhli lalten_machhli; do
             echo "data get entity @e[type=retdaanav:$n,limit=1] Pos" >&3; sleep 1
           done
+          echo 'panch locate desert' >&3; sleep 1
+          echo 'panch locate deepsea' >&3; sleep 1
           sleep 5
           echo 'stop' >&3
           wait
-          grep -E 'Done \(|Summoned|entity data|No entity|Exception' server.log | head -60
+          grep -E 'Sabse paas|block door|Failed to load|Couldn.t parse|Done \(|Summoned|entity data|No entity|Exception' server.log | head -60
           grep -q 'has the following entity data' server.log
           ! grep -qE 'ReportedException|Encountered an unexpected exception|This crash report' server.log
       - name: Publish release

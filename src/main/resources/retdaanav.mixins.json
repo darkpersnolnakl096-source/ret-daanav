@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.panch.retdaanav.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["AtmosphericFogMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
