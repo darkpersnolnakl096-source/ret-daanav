@@ -52,7 +52,7 @@ public class Whale extends Swimmer {
                 } else {
                     this.blow = 60;
                     playAnim("spout", 60);
-                    this.playSound(SoundEvents.DOLPHIN_BLOW_HOLE, 6.0F, 0.4F);
+                    this.playSound(SoundEvents.DOLPHIN_SPLASH, 6.0F, 0.4F);
                 }
             }
             return;
