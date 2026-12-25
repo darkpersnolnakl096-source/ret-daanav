@@ -21,6 +21,6 @@ jobs:
       - name: Save pictures to a branch
         if: always()
         run: |
-          mkdir -p /tmp/out && find . -path '*screenshots*' -name '*.png' -exec cp {} /tmp/out/ \; ; grep -E "PROBE|error:|Exception|BUILD|What went wrong|Mixin" -A1 game.log | head -900 > /tmp/out/game.log
+          mkdir -p /tmp/out && find . -path '*screenshots*' -name '*.png' -exec cp {} /tmp/out/ \; ; grep -E "PROBE|error:|Exception|BUILD|What went wrong|Mixin" -A1 game.log | head -900 > /tmp/out/game.log; grep -v -i "alsa\|openal" game.log | grep -E -B3 -A45 "Exception in server tick|server crashed|Encountered an unexpected|Caused by:|com\.panch\.retdaanav\.[A-Z]" | head -250 > /tmp/out/crash.log; cat $(find . -path "*crash-reports*" -name "*.txt" | head -1) 2>/dev/null | head -120 >> /tmp/out/crash.log
           cd /tmp/out && git init -q && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shots
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/shots-out
