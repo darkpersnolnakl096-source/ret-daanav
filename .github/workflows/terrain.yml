@@ -21,7 +21,25 @@ jobs:
       - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v5
+      - name: Load the world on a real server
+        run: |
+          mkdir -p run && echo eula=true > run/eula.txt && rm -rf run/world && cp -r /tmp/w2/world run/world
+          printf 'online-mode=false\n' > run/server.properties
+          mkfifo in
+          chmod +x gradlew
+          timeout 900 ./gradlew runServer --no-daemon --no-configuration-cache < in > server.log 2>&1 &
+          exec 3> in
+          for i in $(seq 120); do grep -q 'Done (' server.log && break; sleep 5; done
+          while read name x y z yaw pitch; do
+            echo "forceload add $x $z" >&3; sleep 3
+            echo "execute positioned $x 0 $z run tp @e[type=nothing] ~ ~ ~" >&3
+          done < /tmp/w2/views.txt
+          echo 'forceload add 150 1450' >&3; sleep 10
+          echo 'execute if block 150 -64 1450 minecraft:bedrock run say WORLD-OK' >&3
+          sleep 5; echo 'stop' >&3; wait
+          grep -E 'WORLD-OK|Done \(|ERROR|WARN|Exception' server.log | cut -c1-300 | head -60
       - name: Run the game and take pictures
+        if: false
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
           chmod +x gradlew
@@ -30,6 +48,6 @@ jobs:
       - name: Save pictures to a branch
         if: always()
         run: |
-          mkdir -p /tmp/out && find . -path '*screenshots*' -name '*.png' -exec cp {} /tmp/out/ \; ; cp /tmp/w2/map.png /tmp/out/map.png; grep -E "PROBE|error:|BUILD|What went wrong|server crashed" -A1 game.log | head -300 > /tmp/out/game.log; grep -v -i "alsa\|openal\|flite" game.log | tail -60 >> /tmp/out/game.log
+          mkdir -p /tmp/out && find . -path '*screenshots*' -name '*.png' -exec cp {} /tmp/out/ \; ; cp /tmp/w2/map.png /tmp/out/map.png; cp server.log /tmp/out/server.log; [ -f game.log ] && gzip -c game.log > /tmp/out/game.log.gz || true
           cd /tmp/out && git init -q && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm terrain
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/terrain-out
