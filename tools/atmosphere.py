@@ -7,7 +7,7 @@ OUT = 'src/main/resources/data/minecraft/worldgen/biome/'
 # name: sky, fog, fog start, fog end, water, underwater fog, grass, leaves
 SNOW = ('#8fb6e8', '#dcebf8', 30, 320, '#3d7fd6', '#0b2b55', None, None)
 LOOK = {
-    'desert':        ('#86b7ea', '#ecd29a', 24, 300, '#36b9c6', '#0a5566', None, None),
+    'desert':        ('#86b7ea', '#ecd29a', 40, 380, '#36b9c6', '#0a5566', None, None),
     'badlands':      ('#86b0e4', '#dd9f73', 24, 320, '#3a9fb0', '#0a4450', None, None),
     'plains':        ('#66a3ff', '#cbe2ff', 80, 600, '#3a8ee6', None, '#84c447', '#5fae32'),
     'meadow':        ('#63b0ff', '#d2ecff', 80, 600, '#31b8e0', None, '#7ecb5a', '#62b848'),
@@ -16,7 +16,7 @@ LOOK = {
     'birch_forest':  ('#72a8f0', '#cfe0b4', 20, 300, None, None, '#8fbd55', '#86b345'),
     'flower_forest': ('#7ab0ff', '#e8dcef', 24, 320, None, None, '#72c24c', '#54b03c'),
     'cherry_grove':  ('#8fb8ff', '#f6d5e8', 24, 300, '#5db7ef', None, None, None),
-    'dark_forest':   ('#7095c4', '#55735c', 4, 130, '#2c6470', '#0c2b2c', '#3d6b28', '#2f5c20'),
+    'dark_forest':   ('#7095c4', '#55735c', 4, 130, '#2c6470', '#0c2b2c', '#4f8a32', '#3f7526'),
     'old_growth_spruce_taiga': ('#7b9fc8', '#8ea79d', 10, 180, '#2e6f86', None, '#5c8652', '#46704a'),
     'swamp':         ('#8399a8', '#7f9068', 0, 100, '#50683a', '#1f2b12', '#5c6b32', '#4f5f2a'),
     'snowy_slopes': SNOW, 'jagged_peaks': SNOW, 'grove': SNOW, 'frozen_river': SNOW,

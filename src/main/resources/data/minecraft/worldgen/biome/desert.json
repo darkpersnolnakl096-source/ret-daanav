@@ -10,8 +10,8 @@
   "minecraft:gameplay/snow_golem_melts": true,
   "minecraft:visual/sky_color": "#86b7ea",
   "minecraft:visual/fog_color": "#ecd29a",
-  "minecraft:visual/fog_start_distance": 24.0,
-  "minecraft:visual/fog_end_distance": 300.0,
+  "minecraft:visual/fog_start_distance": 40.0,
+  "minecraft:visual/fog_end_distance": 380.0,
   "minecraft:visual/water_fog_color": "#0a5566"
  },
  "carvers": [

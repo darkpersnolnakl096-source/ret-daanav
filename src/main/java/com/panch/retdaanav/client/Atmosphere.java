@@ -38,6 +38,8 @@ public final class Atmosphere {
     /** How strongly the storm and the dawn mist thicken the fog right now, 0..1. */
     public static float storm, stormPrevious, mist, mistPrevious;
     public static Region region = Region.OTHER;
+    /** Brightness of the water around the camera: 1 near the surface, less down in the open sea. */
+    public static float depthLight = 1.0F;
     /** Lets the screenshot test call up a storm. */
     public static boolean forceStorm;
 
@@ -97,6 +99,11 @@ public final class Atmosphere {
         mistPrevious = mist;
         mist = Mth.approach(mist, dawn && !underwater ? 1.0F : 0.0F, 1.0F / 200);
 
+        Holder<Biome> here = level.getBiome(at);
+        boolean openSea = here.is(Biomes.DEEP_OCEAN) || here.is(Biomes.OCEAN);
+        float light = underwater && openSea ? Mth.clamp(1.0F - (float) (60.0 - eye.y) / 40.0F, 0.3F, 1.0F) : 1.0F;
+        depthLight = Mth.approach(depthLight, light, 0.02F);
+
         RandomSource random = level.random;
         if (underwater) {
             underwater(level, eye, random);
@@ -133,15 +140,14 @@ public final class Atmosphere {
                 // dust particles keep only a tenth of the speed they are given
                 spray(level, eye, random, new DustParticleOptions(0xD9B978, 0.8F), 3, 18, -3, 5, 2.5, 0.0, 0.8);
                 if (storm > 0) {
-                    spray(level, eye, random, new DustParticleOptions(0xC9A060, 3.0F), storm * 70, 20, -4, 9, 9.0, 0.0, 3.0);
-                    spray(level, eye, random, new DustParticleOptions(0xE4C890, 1.2F), storm * 60, 12, -3, 6, 12.0, 0.2, 4.0);
+                    spray(level, eye, random, new DustParticleOptions(0xC9A060, 1.3F), storm * 110, 20, -4, 9, 9.0, 0.0, 3.0);
+                    spray(level, eye, random, new DustParticleOptions(0xE4C890, 0.7F), storm * 110, 12, -3, 6, 12.0, 0.2, 4.0);
                 }
             }
             case SNOW -> {
                 spray(level, eye, random, ParticleTypes.SNOWFLAKE, 3, 16, -2, 8, 0.02, -0.02, 0.01);
                 if (storm > 0) {
-                    spray(level, eye, random, ParticleTypes.SNOWFLAKE, storm * 90, 16, -3, 9, 0.55, -0.06, 0.2);
-                    spray(level, eye, random, new DustParticleOptions(0xF2F8FF, 2.5F), storm * 25, 18, -3, 7, 8.0, 0.0, 3.0);
+                    spray(level, eye, random, ParticleTypes.SNOWFLAKE, storm * 150, 16, -3, 9, 0.55, -0.06, 0.2);
                 }
             }
             case PLAINS -> {
