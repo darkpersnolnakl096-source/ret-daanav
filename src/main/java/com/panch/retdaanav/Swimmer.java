@@ -20,6 +20,9 @@ public class Swimmer extends Creature {
     /** While set the animal is flying through the air (or water) on its own momentum. */
     private Vec3 leap;
     private int leapTicks;
+    /** The last place it had water around it, to wriggle back to if it ever ends up on land. */
+    private Vec3 lastWet;
+    private int dryTicks;
 
     public Swimmer(EntityType<? extends Swimmer> type, Level level, Spec spec) {
         super(type, level, spec);
@@ -53,7 +56,12 @@ public class Swimmer extends Creature {
             return;
         }
         if (!water(level, this.getX(), this.getY() + 0.2, this.getZ())) {
-            // stranded: sink until there is ground or water
+            // stranded: after a moment head back the way it came, meanwhile sink until there is ground or water
+            if (++this.dryTicks > 40 && this.lastWet != null) {
+                Vec3 back = this.lastWet.subtract(this.position());
+                this.setPos(back.length() < 0.6 ? this.lastWet : this.position().add(back.normalize().scale(0.6)));
+                return;
+            }
             // (water below counts too, or a leap that ends just over the surface would hang there for good)
             BlockPos below = BlockPos.containing(this.getX(), this.getY() - 0.3, this.getZ());
             if (level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
@@ -63,6 +71,9 @@ public class Swimmer extends Creature {
             this.goal = null;
             return;
         }
+        this.dryTicks = 0;
+        // a little under where it swims, so that returning here leaves it properly in the water
+        this.lastWet = water(level, this.getX(), this.getY() - 0.8, this.getZ()) ? this.position().add(0, -1, 0) : this.position();
         LivingEntity prey = prey(level);
         if (prey != null && !reachable(prey)) {
             prey = null;
@@ -152,9 +163,29 @@ public class Swimmer extends Creature {
     protected void leap(Vec3 towards, double forward, double up) {
         turnTo(towards, 180.0F);
         double yaw = Math.toRadians(this.getYRot());
+        // jump shorter if the full leap would come down on land
+        while (forward > 0.05 && !landsInWater(-Math.sin(yaw) * forward, up, Math.cos(yaw) * forward)) {
+            forward *= 0.6;
+        }
         this.leap = new Vec3(-Math.sin(yaw) * forward, up, Math.cos(yaw) * forward);
         this.leapTicks = 0;
         this.goal = null;
+    }
+
+    private boolean landsInWater(double dx, double dy, double dz) {
+        ServerLevel level = (ServerLevel) this.level();
+        Vec3 p = this.position();
+        for (int i = 0; i < 100; i++, dy -= 0.045) {
+            p = p.add(dx, dy, dz);
+            if (water(level, p.x, p.y + 0.2, p.z)) {
+                if (dy < -0.3) {
+                    return true;
+                }
+            } else if (!level.getBlockState(BlockPos.containing(p)).isAir() || dy < 0 && p.y < this.getY() - 6) {
+                return false;
+            }
+        }
+        return false;
     }
 
     protected boolean leaping() {
@@ -168,13 +199,16 @@ public class Swimmer extends Creature {
         if (wet != nextWet) {
             splash(level, next);
         }
+        if (!nextWet && !level.getBlockState(BlockPos.containing(next)).isAir()) {
+            this.leap = null; // ran into something: stop short of it
+            return;
+        }
         this.setPos(next.x, next.y, next.z);
         this.setXRot((float) -Math.toDegrees(Math.atan2(this.leap.y, Math.sqrt(this.leap.x * this.leap.x + this.leap.z * this.leap.z))) * 0.7F);
         this.leap = this.leap.add(0, -0.045, 0);
         this.leapTicks++;
         inLeap(level);
-        if (nextWet && this.leap.y < -0.3 || this.leapTicks > 100
-                || !nextWet && !level.getBlockState(BlockPos.containing(next)).isAir()) {
+        if (nextWet && this.leap.y < -0.3 || this.leapTicks > 100) {
             this.leap = null;
         }
     }
