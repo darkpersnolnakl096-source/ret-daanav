@@ -83,6 +83,11 @@ public class Shots implements FabricClientGameTest {
             context.waitTicks(130);
             report("sit");
             shot("dragon_sit", "ajgar_dragon");
+            run("tp @p 24 -60 4 90 0");
+            context.waitTicks(40);
+            context.takeScreenshot("dragon_side_sit");
+            run("tp @p 0 -55 34");
+            context.waitTicks(20);
             run("time set 14000");
             context.waitTicks(100);
             report("sleep");
@@ -97,7 +102,7 @@ public class Shots implements FabricClientGameTest {
             context.waitTicks(100);
             report("sleep_near");
             run("time set noon");
-            for (int i = 0; i < 60; i++) {
+            for (int i = 0; i < 0; i++) {
                 context.waitTicks(20);
                 report("fight" + i);
                 if (i == 4 || i == 5 || i == 8 || i == 9 || i == 12 || i == 16 || i == 22 || i == 30 || i == 40 || i == 50) {
@@ -108,6 +113,8 @@ public class Shots implements FabricClientGameTest {
             run("kill @e[type=!player]");
 
             // ---- the sea king
+            run("tp @p 1000 -20 0");
+            context.waitTicks(100);
             for (int y = -59; y <= -30; y += 5) {
                 run("fill 960 " + y + " -40 1039 " + (y + 4) + " 39 water");
             }
@@ -153,10 +160,11 @@ public class Shots implements FabricClientGameTest {
             run("kill @e[type=!player]");
 
             // ---- the sand worm rears up
+            run("gamemode creative @p");
             run("tp @p 2000 -55 30");
             context.waitTicks(100);
             run("fill 1960 -61 -40 2039 -61 39 sand");
-            run("fillbiome 1968 -62 -32 2031 -55 31 minecraft:desert");
+            run("fillbiome 1984 -60 -16 2015 -56 47 minecraft:desert");
             run("gamemode survival @p");
             run("effect give @p resistance 600 4 true");
             run("tp @p 2000 -60 28");
