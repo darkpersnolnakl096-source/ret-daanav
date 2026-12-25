@@ -54,7 +54,9 @@ public class Swimmer extends Creature {
         }
         if (!water(level, this.getX(), this.getY() + 0.2, this.getZ())) {
             // stranded: sink until there is ground or water
-            if (level.getBlockState(BlockPos.containing(this.getX(), this.getY() - 0.3, this.getZ())).isAir()) {
+            // (water below counts too, or a leap that ends just over the surface would hang there for good)
+            BlockPos below = BlockPos.containing(this.getX(), this.getY() - 0.3, this.getZ());
+            if (level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
                 this.setPos(this.getX(), this.getY() - 0.3, this.getZ());
             }
             setAttacking(false);
