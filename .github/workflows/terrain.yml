@@ -1,0 +1,35 @@
+name: Terrain pictures
+on:
+  push:
+    branches: [terrain]
+permissions:
+  contents: write
+jobs:
+  terrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Build the world
+        run: |
+          pip install -q numpy scipy numba pillow
+          cd tools/world2
+          python3 terrain.py /tmp/w2
+          areas=$(python3 views.py /tmp/w2)
+          python3 export.py /tmp/w2 $areas
+      - uses: actions/setup-java@v5
+        with: { java-version: '25', distribution: temurin }
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Run the game and take pictures
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+          chmod +x gradlew
+          timeout 2000 xvfb-run -a -s '-screen 0 1280x720x24' ./gradlew runClientGameTest --no-configuration-cache > game.log 2>&1 || echo FAILED
+          grep -E "error:|symbol:|What went wrong|Caused by" -A2 game.log | head -60
+      - name: Save pictures to a branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out && find . -path '*screenshots*' -name '*.png' -exec cp {} /tmp/out/ \; ; cp /tmp/w2/map.png /tmp/out/map.png; grep -E "PROBE|error:|BUILD|What went wrong|server crashed" -A1 game.log | head -300 > /tmp/out/game.log; grep -v -i "alsa\|openal\|flite" game.log | tail -60 >> /tmp/out/game.log
+          cd /tmp/out && git init -q && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm terrain
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/terrain-out
