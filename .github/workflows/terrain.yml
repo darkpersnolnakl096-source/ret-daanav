@@ -25,12 +25,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
           chmod +x gradlew
-          # creating the first world sometimes times out on the runners: try a few times
-          for try in 1 2 3 4; do
-            timeout 2000 xvfb-run -a -s '-screen 0 1280x720x24' ./gradlew runClientGameTest --no-configuration-cache > game.log 2>&1 && break
-            grep -q "Timeout loading world" game.log || break
-            echo "retry $try"
-          done
+          timeout 2400 xvfb-run -a -s '-screen 0 1280x720x24' ./gradlew runClientGameTest --no-configuration-cache > game.log 2>&1 || echo FAILED
           grep -E "error:|symbol:|What went wrong|Caused by" -A2 game.log | head -60
       - name: Save pictures to a branch
         if: always()
