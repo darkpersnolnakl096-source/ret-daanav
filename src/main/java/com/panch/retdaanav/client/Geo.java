@@ -24,7 +24,7 @@ import java.util.Map;
 public final class Geo {
     public record Track(int part, float[][] keys) { }
 
-    public record Anim(float length, List<Track> tracks) { }
+    public record Anim(float length, boolean loop, List<Track> tracks, List<Track> moves) { }
 
     public final int width, height;
     public final List<JsonObject> parts = new ArrayList<>();
@@ -39,20 +39,28 @@ public final class Geo {
         }
         for (JsonElement e : json.getAsJsonArray("anims")) {
             JsonObject a = e.getAsJsonObject();
-            List<Track> tracks = new ArrayList<>();
-            for (JsonElement t : a.getAsJsonArray("tracks")) {
-                JsonArray keys = t.getAsJsonObject().getAsJsonArray("keys");
-                float[][] values = new float[keys.size()][3];
-                for (int i = 0; i < keys.size(); i++) {
-                    for (int c = 0; c < 3; c++) {
-                        values[i][c] = keys.get(i).getAsJsonArray().get(c).getAsFloat();
-                    }
-                }
-                tracks.add(new Track(t.getAsJsonObject().get("part").getAsInt(), values));
-            }
-            anims.put(a.get("name").getAsString(), new Anim(a.get("length").getAsFloat(), tracks));
+            anims.put(a.get("name").getAsString(), new Anim(a.get("length").getAsFloat(),
+                    !a.has("loop") || a.get("loop").getAsBoolean(), tracks(a, "tracks"), tracks(a, "moves")));
             animNames.add(a.get("name").getAsString());
         }
+    }
+
+    private static List<Track> tracks(JsonObject anim, String field) {
+        List<Track> tracks = new ArrayList<>();
+        if (!anim.has(field)) {
+            return tracks;
+        }
+        for (JsonElement t : anim.getAsJsonArray(field)) {
+            JsonArray keys = t.getAsJsonObject().getAsJsonArray("keys");
+            float[][] values = new float[keys.size()][3];
+            for (int i = 0; i < keys.size(); i++) {
+                for (int c = 0; c < 3; c++) {
+                    values[i][c] = keys.get(i).getAsJsonArray().get(c).getAsFloat();
+                }
+            }
+            tracks.add(new Track(t.getAsJsonObject().get("part").getAsInt(), values));
+        }
+        return tracks;
     }
 
     public static Geo load(String name) {

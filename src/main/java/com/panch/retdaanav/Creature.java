@@ -21,7 +21,18 @@ import net.minecraft.world.phys.Vec3;
 public abstract class Creature extends Mob {
     private static final EntityDataAccessor<Boolean> ATTACKING =
             SynchedEntityData.defineId(Creature.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<String> ANIM =
+            SynchedEntityData.defineId(Creature.class, EntityDataSerializers.STRING);
     protected final Spec spec;
+    private int animSerial;
+    /** Ticks left of a one-off animation that must not be cut short. */
+    protected int busy;
+
+    // client side: what is playing now and what played before, for blending
+    public String anim = "", previousAnim = "";
+    public int animStart, previousAnimStart;
+    /** Recent headings, newest at tickCount % length; lets long bodies follow the head. */
+    public final float[] yawTrail = new float[256];
     protected int cooldown;
     /** The place this creature lives around, or null. */
     protected Vec3 home;
@@ -49,6 +60,52 @@ public abstract class Creature extends Mob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(ATTACKING, false);
+        builder.define(ANIM, "");
+    }
+
+    /** Switch to a looping animation, unless a one-off one is still running. */
+    public void loopAnim(String name) {
+        if (this.busy <= 0 && !this.entityData.get(ANIM).equals(name)) {
+            this.entityData.set(ANIM, name);
+        }
+    }
+
+    /** Play an animation once from its start. */
+    public void playAnim(String name, int ticks) {
+        this.entityData.set(ANIM, name + "#" + (++this.animSerial));
+        this.busy = ticks;
+    }
+
+    public String animName() {
+        String value = this.entityData.get(ANIM);
+        int hash = value.indexOf('#');
+        return hash < 0 ? value : value.substring(0, hash);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (ANIM.equals(key) && this.level().isClientSide()) {
+            this.previousAnim = this.anim;
+            this.previousAnimStart = this.animStart;
+            this.anim = animName();
+            this.animStart = this.tickCount;
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide()) {
+            if (this.tickCount <= 1) {
+                java.util.Arrays.fill(this.yawTrail, this.getYRot());
+            }
+            this.yawTrail[this.tickCount & 255] = this.getYRot();
+        } else {
+            if (this.busy > 0) {
+                this.busy--;
+            }
+        }
     }
 
     public void setHome(Vec3 home) {
@@ -109,6 +166,36 @@ public abstract class Creature extends Mob {
                 EntitySelector.NO_CREATIVE_OR_SPECTATOR);
     }
 
+    /** Turn the body without moving. */
+    protected void turnTo(Vec3 at, float turn) {
+        Vec3 to = at.subtract(this.position());
+        double flat = Math.sqrt(to.x * to.x + to.z * to.z);
+        if (flat > 0.3) {
+            faceMotion(to.x / flat, 0, to.z / flat, turn);
+        }
+    }
+
+    /** A point some blocks in front of the body, where the head of a long creature is. */
+    public Vec3 ahead(double distance) {
+        double yaw = Math.toRadians(this.getYRot());
+        return this.position().add(-Math.sin(yaw) * distance, 0, Math.cos(yaw) * distance);
+    }
+
+    /** Hurt and throw something back. */
+    protected boolean strike(ServerLevel level, net.minecraft.world.entity.Entity target, float damage, double push, double lift) {
+        Vec3 away = target.position().subtract(this.position()).multiply(1, 0, 1).normalize();
+        boolean hurt = target.hurtServer(level, this.damageSources().mobAttack(this), damage);
+        if (hurt) {
+            target.push(away.x * push, lift, away.z * push);
+            target.hurtMarked = true;
+        }
+        return hurt;
+    }
+
+    protected static boolean fair(net.minecraft.world.entity.Entity e) {
+        return e.isAlive() && !(e instanceof Player p && (p.isCreative() || p.isSpectator()));
+    }
+
     protected boolean tryBite(ServerLevel level, LivingEntity target) {
         if (this.cooldown > 0 || this.distanceTo(target) > spec.reach()) {
             return false;
@@ -134,6 +221,6 @@ public abstract class Creature extends Mob {
     }
 
     public AABB visualBox() {
-        return this.getBoundingBox().inflate(spec.boss() ? 70.0 : 25.0);
+        return this.getBoundingBox().inflate(spec.boss() ? 130.0 : 25.0);
     }
 }

@@ -1,6 +1,7 @@
 package com.panch.retdaanav;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.FluidTags;
@@ -11,11 +12,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.phys.Vec3;
 
-/** Swims from point to point inside the water, taking turns between diving deep and coming up. */
+/** Everything that lives in the water. Subclasses give each animal its own habits in {@link #behave}. */
 public class Swimmer extends Creature {
     private Vec3 goal;
     private int goalTicks;
     private boolean goDeep;
+    /** While set the animal is flying through the air (or water) on its own momentum. */
+    private Vec3 leap;
+    private int leapTicks;
 
     public Swimmer(EntityType<? extends Swimmer> type, Level level, Spec spec) {
         super(type, level, spec);
@@ -27,12 +31,12 @@ public class Swimmer extends Creature {
         return level.isUnobstructed(this);
     }
 
-    private static boolean water(ServerLevel level, double x, double y, double z) {
+    protected static boolean water(ServerLevel level, double x, double y, double z) {
         BlockPos pos = BlockPos.containing(x, y, z);
         return level.hasChunkAt(pos) && level.getFluidState(pos).is(FluidTags.WATER);
     }
 
-    private float turnRate() {
+    protected float turnRate() {
         if (spec.health() <= 4) {
             return 14.0F;
         }
@@ -44,6 +48,10 @@ public class Swimmer extends Creature {
         if (this.cooldown > 0) {
             this.cooldown--;
         }
+        if (this.leap != null) {
+            fly(level);
+            return;
+        }
         if (!water(level, this.getX(), this.getY() + 0.2, this.getZ())) {
             // stranded: sink until there is ground or water
             if (level.getBlockState(BlockPos.containing(this.getX(), this.getY() - 0.3, this.getZ())).isAir()) {
@@ -53,46 +61,62 @@ public class Swimmer extends Creature {
             this.goal = null;
             return;
         }
-        if (spec.boss() && this.tickCount % 240 == 0 && level.getNearestPlayer(this, 120.0) != null) {
-            this.playSound(SoundEvents.WARDEN_ROAR, 8.0F, 0.5F);
-        }
         LivingEntity prey = prey(level);
-        if (prey != null && !prey.isInWater()
-                && !(spec.boss() && prey.getVehicle() != null && prey.getVehicle().isInWater())) {
+        if (prey != null && !reachable(prey)) {
             prey = null;
         }
-        if (prey != null && this.home != null && prey.position().distanceTo(this.home) > 110.0) {
-            prey = null;
-        }
-        double speed = spec.speed();
-        double arrive = Math.max(2.5, this.getBbWidth());
+        behave(level, prey);
+    }
+
+    protected boolean reachable(LivingEntity prey) {
+        return prey.isInWater()
+                || spec.boss() && prey.getVehicle() != null && prey.getVehicle().isInWater();
+    }
+
+    /** One tick of this animal's life while it is in the water. */
+    protected void behave(ServerLevel level, LivingEntity prey) {
         if (prey != null) {
-            this.goal = prey.position().add(0, prey.isInWater() ? 0 : -2.0, 0);
-            this.goalTicks = 0;
-            speed *= 1.6;
+            chase(level, prey.position(), spec.speed() * 1.6);
             tryBite(level, prey);
-        } else if (this.goal == null || --this.goalTicks <= 0 || this.position().distanceTo(this.goal) < arrive) {
+        } else {
+            wander(level, spec.speed());
+        }
+        loopAnim("swim");
+    }
+
+    /** Roam between random points, diving and coming up by turns. */
+    protected void wander(ServerLevel level, double speed) {
+        double arrive = Math.max(2.5, this.getBbWidth());
+        if (this.goal == null || --this.goalTicks <= 0 || this.position().distanceTo(this.goal) < arrive) {
             this.goal = pickGoal(level);
             this.goalTicks = 160;
         }
-        setAttacking(prey != null && this.distanceTo(prey) < spec.reach() + 6.0);
-
-        double hx, hz, rise;
-        if (this.goal != null) {
-            Vec3 to = this.goal.subtract(this.position());
-            hx = to.x;
-            hz = to.z;
-            rise = Mth.clamp(to.y * 0.08, -speed * 0.7, speed * 0.7);
-        } else {
-            // nowhere picked yet: keep circling slowly
+        if (this.goal == null) {
             double yaw = Math.toRadians(this.getYRot() + 20.0F);
-            hx = -Math.sin(yaw);
-            hz = Math.cos(yaw);
-            rise = 0;
+            swim(level, this.position().add(-Math.sin(yaw) * 8, 0, Math.cos(yaw) * 8), speed, turnRate());
+        } else {
+            swim(level, this.goal, speed, turnRate());
         }
-        double flat = Math.sqrt(hx * hx + hz * hz);
+    }
+
+    protected void chase(ServerLevel level, Vec3 aim, double speed) {
+        this.goal = null;
+        swim(level, aim, speed, turnRate() * 1.5F);
+    }
+
+    /** Circle a point at a distance, the way a hunter sizes up its meal. */
+    protected void circle(ServerLevel level, Vec3 centre, double radius, double speed) {
+        double angle = Math.atan2(this.getZ() - centre.z, this.getX() - centre.x) + 0.45;
+        chase(level, new Vec3(centre.x + Math.cos(angle) * radius, centre.y, centre.z + Math.sin(angle) * radius), speed);
+    }
+
+    /** One step towards a point, staying in the water. */
+    protected void swim(ServerLevel level, Vec3 aim, double speed, float turn) {
+        Vec3 to = aim.subtract(this.position());
+        double rise = Mth.clamp(to.y * 0.08, -speed * 0.7, speed * 0.7);
+        double flat = Math.sqrt(to.x * to.x + to.z * to.z);
         if (flat > 0.3) {
-            faceMotion(hx / flat * speed, rise, hz / flat * speed, turnRate());
+            faceMotion(to.x / flat * speed, rise, to.z / flat * speed, turn);
         }
         double yaw = Math.toRadians(this.getYRot());
         double nx = this.getX() - Math.sin(yaw) * speed, nz = this.getZ() + Math.cos(yaw) * speed;
@@ -113,11 +137,61 @@ public class Swimmer extends Creature {
         }
     }
 
+    /** Height of the water surface straight above. */
+    protected double surfaceAbove(ServerLevel level) {
+        double y = this.getY();
+        while (y < this.getY() + 64 && water(level, this.getX(), y + 1, this.getZ())) {
+            y++;
+        }
+        return Math.floor(y) + 1;
+    }
+
+    /** Throw the animal forwards and up, out of the water. */
+    protected void leap(Vec3 towards, double forward, double up) {
+        turnTo(towards, 180.0F);
+        double yaw = Math.toRadians(this.getYRot());
+        this.leap = new Vec3(-Math.sin(yaw) * forward, up, Math.cos(yaw) * forward);
+        this.leapTicks = 0;
+        this.goal = null;
+    }
+
+    protected boolean leaping() {
+        return this.leap != null;
+    }
+
+    private void fly(ServerLevel level) {
+        boolean wet = water(level, this.getX(), this.getY() + 0.2, this.getZ());
+        Vec3 next = this.position().add(this.leap);
+        boolean nextWet = water(level, next.x, next.y + 0.2, next.z);
+        if (wet != nextWet) {
+            splash(level, next);
+        }
+        this.setPos(next.x, next.y, next.z);
+        this.setXRot((float) -Math.toDegrees(Math.atan2(this.leap.y, Math.sqrt(this.leap.x * this.leap.x + this.leap.z * this.leap.z))) * 0.7F);
+        this.leap = this.leap.add(0, -0.045, 0);
+        this.leapTicks++;
+        inLeap(level);
+        if (nextWet && this.leap.y < -0.3 || this.leapTicks > 100
+                || !nextWet && !level.getBlockState(BlockPos.containing(next)).isAir()) {
+            this.leap = null;
+        }
+    }
+
+    protected void inLeap(ServerLevel level) {
+    }
+
+    protected void splash(ServerLevel level, Vec3 at) {
+        double size = this.getBbWidth();
+        level.sendParticles(ParticleTypes.SPLASH, at.x, at.y + 1, at.z, (int) (size * 90), size, 0.6, size, 0.5);
+        level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 1, at.z, (int) (size * 8), size * 0.6, 0.5, size * 0.6, 0.15);
+        this.playSound(SoundEvents.GENERIC_SPLASH, spec.boss() ? 8.0F : 2.0F, spec.boss() ? 0.5F : 0.9F);
+    }
+
     /** A point reachable through water, or null if none was found this time. */
     private Vec3 pickGoal(ServerLevel level) {
-        double range = spec.boss() ? 32.0 : 20.0;
+        double range = spec.boss() ? 36.0 : 20.0;
         this.goDeep = !this.goDeep;
-        boolean strayed = this.home != null && this.position().distanceTo(this.home) > 40.0;
+        boolean strayed = this.home != null && this.position().distanceTo(this.home) > 45.0;
         for (int tries = 0; tries < 16; tries++) {
             Vec3 around = strayed ? this.home : this.position();
             double x = around.x + (this.random.nextDouble() * 2 - 1) * range;
@@ -126,14 +200,12 @@ public class Swimmer extends Creature {
             if (!level.hasChunkAt(pos) || !level.getFluidState(pos).is(FluidTags.WATER)) {
                 continue;
             }
-            int top = pos.getY(), bottom = pos.getY();
-            while (top - pos.getY() < 40 && level.getFluidState(pos.atY(top + 1)).is(FluidTags.WATER)) {
+            int from = pos.getY(), top = from, bottom = from;
+            while (top - from < 40 && level.getFluidState(pos.atY(top + 1)).is(FluidTags.WATER)) {
                 top++;
             }
-            pos.setY((int) Math.floor(this.getY() + 0.2));
-            while (pos.getY() - bottom < 40 && level.getFluidState(pos.atY(bottom - 1)).is(FluidTags.WATER)) {
+            while (from - bottom < 40 && level.getFluidState(pos.atY(bottom - 1)).is(FluidTags.WATER)) {
                 bottom--;
-                pos.setY((int) Math.floor(this.getY() + 0.2));
             }
             double low = bottom + 0.2;
             double high = Math.max(low, top + 1 - this.getBbHeight() * 0.9);

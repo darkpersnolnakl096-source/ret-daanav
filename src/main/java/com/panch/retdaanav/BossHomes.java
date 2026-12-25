@@ -47,7 +47,7 @@ public final class BossHomes {
 
     public static void register() {
         bosses = List.of(
-                new Boss("dragon", () -> RetDaanavMod.DRAGON, DRAGON_NEST, new Vec3(30, 24, 0)),
+                new Boss("dragon", () -> RetDaanavMod.DRAGON, DRAGON_NEST, Vec3.ZERO),
                 new Boss("leviathan", () -> RetDaanavMod.LEVIATHAN, LEVIATHAN_SEA, Vec3.ZERO),
                 new Boss("worm", () -> RetDaanavMod.SAND_WORM, WORM_SANDS, Vec3.ZERO));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -91,6 +91,10 @@ public final class BossHomes {
             return;
         }
         Vec3 at = boss.home.add(boss.offset);
+        if (mob instanceof Dragon) {
+            at = new Vec3(at.x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    pos.getX(), pos.getZ()), at.z);
+        }
         mob.setPos(at.x, at.y, at.z);
         if (mob instanceof Creature creature) {
             creature.setHome(boss.home);

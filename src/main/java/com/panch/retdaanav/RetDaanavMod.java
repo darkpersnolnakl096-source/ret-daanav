@@ -26,9 +26,13 @@ import java.util.List;
 public class RetDaanavMod implements ModInitializer {
     public static final String MODID = "retdaanav";
     public static EntityType<SandWorm> SAND_WORM;
-    public static EntityType<Flyer> DRAGON, GIDDH;
-    public static EntityType<Swimmer> LEVIATHAN, SHARK, WHALE, OCTOPUS;
-    public static final List<EntityType<Swimmer>> FISH = new ArrayList<>();
+    public static EntityType<Dragon> DRAGON;
+    public static EntityType<Vulture> GIDDH;
+    public static EntityType<Leviathan> LEVIATHAN;
+    public static EntityType<Shark> SHARK;
+    public static EntityType<Whale> WHALE;
+    public static EntityType<Octopus> OCTOPUS;
+    public static final List<EntityType<Fish>> FISH = new ArrayList<>();
     public static final String[] FISH_NAMES = {"narangi_machhli", "neeli_machhli", "pari_machhli", "gubbara_machhli", "lalten_machhli"};
 
     private static <T extends net.minecraft.world.entity.Entity> EntityType<T> register(
@@ -38,22 +42,17 @@ public class RetDaanavMod implements ModInitializer {
         return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
     }
 
-    private static EntityType<Swimmer> swimmer(String name, float w, float h, MobCategory category, Spec spec) {
-        EntityType<Swimmer> type = register(name, EntityType.Builder
-                .<Swimmer>of((t, level) -> new Swimmer(t, level, spec), category)
-                .sized(w, h).clientTrackingRange(10).updateInterval(1));
+    private static <T extends Swimmer> EntityType<T> swimmer(String name, float w, float h, MobCategory category,
+                                                            Spec spec, SwimmerFactory<T> factory) {
+        EntityType<T> type = register(name, EntityType.Builder
+                .<T>of((t, level) -> factory.create(t, level, spec), category)
+                .sized(w, h).clientTrackingRange(spec.boss() ? 16 : 10).updateInterval(1));
         FabricDefaultAttributeRegistry.register(type, Creature.attributes(spec));
         return type;
     }
 
-    private static EntityType<Flyer> flyer(String name, float w, float h, MobCategory category, Spec spec,
-                                           double radius, double height, boolean fire) {
-        EntityType.Builder<Flyer> b = EntityType.Builder
-                .<Flyer>of((t, level) -> new Flyer(t, level, spec, radius, height, fire), category)
-                .sized(w, h).clientTrackingRange(12).updateInterval(1);
-        EntityType<Flyer> type = register(name, fire ? b.fireImmune() : b);
-        FabricDefaultAttributeRegistry.register(type, Creature.attributes(spec));
-        return type;
+    private interface SwimmerFactory<T extends Swimmer> {
+        T create(EntityType<T> type, net.minecraft.world.level.Level level, Spec spec);
     }
 
     @Override
@@ -62,22 +61,28 @@ public class RetDaanavMod implements ModInitializer {
                 .sized(7.0F, 9.0F).clientTrackingRange(12).updateInterval(1).fireImmune());
         FabricDefaultAttributeRegistry.register(SAND_WORM, SandWorm.createAttributes());
 
-        DRAGON = flyer("ajgar_dragon", 8.0F, 6.0F, MobCategory.MONSTER,
-                new Spec(500, 18, 0.6, Spec.Temper.HUNTS, 80, 10, true), 45, 30, true);
-        GIDDH = flyer("giddh", 1.6F, 1.2F, MobCategory.AMBIENT,
-                new Spec(14, 3, 0.3, Spec.Temper.RETALIATES, 32, 3, false), 14, 16, false);
+        Spec dragon = new Spec(500, 18, 0.6, Spec.Temper.HUNTS, 80, 10, true);
+        DRAGON = register("ajgar_dragon", EntityType.Builder
+                .<Dragon>of((type, level) -> new Dragon(type, level, dragon), MobCategory.MONSTER)
+                .sized(8.0F, 6.0F).clientTrackingRange(16).updateInterval(1).fireImmune());
+        FabricDefaultAttributeRegistry.register(DRAGON, Creature.attributes(dragon));
+        Spec vulture = new Spec(14, 3, 0.3, Spec.Temper.RETALIATES, 32, 3, false);
+        GIDDH = register("giddh", EntityType.Builder
+                .<Vulture>of((type, level) -> new Vulture(type, level, vulture), MobCategory.AMBIENT)
+                .sized(1.6F, 1.6F).clientTrackingRange(12).updateInterval(1));
+        FabricDefaultAttributeRegistry.register(GIDDH, Creature.attributes(vulture));
 
-        LEVIATHAN = swimmer("leviathan", 7.0F, 6.0F, MobCategory.MONSTER,
-                new Spec(700, 20, 0.28, Spec.Temper.HUNTS, 64, 14, true));
+        LEVIATHAN = swimmer("leviathan", 10.0F, 8.0F, MobCategory.MONSTER,
+                new Spec(900, 22, 0.3, Spec.Temper.HUNTS, 70, 16, true), Leviathan::new);
         SHARK = swimmer("shark", 2.6F, 1.8F, MobCategory.WATER_CREATURE,
-                new Spec(60, 9, 0.28, Spec.Temper.HUNTS, 28, 3.5, false));
+                new Spec(60, 9, 0.28, Spec.Temper.HUNTS, 28, 3.5, false), Shark::new);
         WHALE = swimmer("whale", 7.0F, 5.0F, MobCategory.WATER_CREATURE,
-                new Spec(300, 0, 0.2, Spec.Temper.PEACEFUL, 16, 0, false));
+                new Spec(300, 0, 0.2, Spec.Temper.PEACEFUL, 16, 0, false), Whale::new);
         OCTOPUS = swimmer("octopus", 3.5F, 3.0F, MobCategory.WATER_CREATURE,
-                new Spec(50, 7, 0.12, Spec.Temper.RETALIATES, 20, 4.5, false));
+                new Spec(50, 7, 0.12, Spec.Temper.RETALIATES, 20, 4.5, false), Octopus::new);
         for (String name : FISH_NAMES) {
             FISH.add(swimmer(name, 0.9F, 0.7F, MobCategory.WATER_AMBIENT,
-                    new Spec(4, 0, 0.18, Spec.Temper.PEACEFUL, 16, 0, false)));
+                    new Spec(4, 0, 0.18, Spec.Temper.PEACEFUL, 16, 0, false), Fish::new));
         }
         spawns();
         BossHomes.register();
@@ -85,15 +90,15 @@ public class RetDaanavMod implements ModInitializer {
     }
 
     private static void spawns() {
-        List<EntityType<Swimmer>> swimmers = new ArrayList<>(FISH);
+        List<EntityType<? extends Swimmer>> swimmers = new ArrayList<>(FISH);
         swimmers.add(SHARK);
         swimmers.add(WHALE);
         swimmers.add(OCTOPUS);
-        for (EntityType<Swimmer> type : swimmers) {
+        for (EntityType<? extends Swimmer> type : swimmers) {
             // fish live in any water; the bigger ones need it deep
-            int need = type == SHARK ? 6 : type == WHALE || type == OCTOPUS || type == FISH.get(4) ? 15 : 2;
-            SpawnPlacements.register(type, SpawnPlacementTypes.IN_WATER, Heightmap.Types.OCEAN_FLOOR,
-                    (t, level, reason, pos, random) -> depth(level, pos, need) >= need);
+            int need = (Object) type == SHARK ? 6
+                    : (Object) type == WHALE || (Object) type == OCTOPUS || (Object) type == FISH.get(4) ? 15 : 2;
+            water(type, need);
         }
         for (int i = 0; i < 4; i++) {
             BiomeModifications.addSpawn(BiomeSelectors.foundInOverworld(), MobCategory.WATER_AMBIENT, FISH.get(i), 14, 2, 5);
@@ -107,6 +112,11 @@ public class RetDaanavMod implements ModInitializer {
                 (t, level, reason, pos, random) -> level.canSeeSky(pos) && random.nextInt(8) == 0);
         BiomeModifications.addSpawn(BiomeSelectors.includeByKey(Biomes.DESERT, Biomes.BADLANDS),
                 MobCategory.AMBIENT, GIDDH, 4, 2, 3);
+    }
+
+    private static <T extends Swimmer> void water(EntityType<T> type, int need) {
+        SpawnPlacements.register(type, SpawnPlacementTypes.IN_WATER, Heightmap.Types.OCEAN_FLOOR,
+                (t, level, reason, pos, random) -> depth(level, pos, need) >= need);
     }
 
     /** Height of the water column through pos, counted up to {@code need}. */

@@ -28,8 +28,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Roam on the sand, dive, travel underground, burst out next to the player. No blocks are changed. */
 public class SandWorm extends Monster {
-    public static final int ROAM = 0, DIVE = 1, UNDER = 2, ERUPT = 3, ATTACK = 4;
-    public static final int DIVE_TICKS = 80, ERUPT_TICKS = 50, ATTACK_TICKS = 100;
+    public static final int ROAM = 0, DIVE = 1, UNDER = 2, ERUPT = 3, ATTACK = 4, ROAR = 5;
+    public static final int DIVE_TICKS = 80, ERUPT_TICKS = 50, ATTACK_TICKS = 100, ROAR_TICKS = 55;
     private static final EntityDataAccessor<Integer> PHASE =
             SynchedEntityData.defineId(SandWorm.class, EntityDataSerializers.INT);
 
@@ -40,6 +40,7 @@ public class SandWorm extends Monster {
     private int lastPhase;
     private float roamYaw;
     private Vec3 home;
+    private int roarRest;
 
     public SandWorm(EntityType<? extends SandWorm> type, Level level) {
         super(type, level);
@@ -130,7 +131,30 @@ public class SandWorm extends Monster {
         if (prey == null && this.home != null && this.position().distanceTo(this.home) > 80.0) {
             this.roamYaw = yawTo(this.home.x, this.home.z);
         }
+        if (this.roarRest > 0) {
+            this.roarRest--;
+        }
+        if (phase() == ROAM && prey != null && this.roarRest <= 0) {
+            this.roarRest = 900;
+            setPhase(ROAR);
+        }
         switch (phase()) {
+            case ROAR -> {
+                if (prey != null) {
+                    this.roamYaw = yawTo(prey.getX(), prey.getZ());
+                    face(this.roamYaw);
+                }
+                if (this.phaseTicks == 12) {
+                    this.playSound(SoundEvents.WARDEN_ROAR, 10.0F, 0.5F);
+                    this.playSound(SoundEvents.RAVAGER_ROAR, 8.0F, 0.5F);
+                }
+                if (this.phaseTicks > 8 && this.phaseTicks < 45) {
+                    sand(level, this.getX(), this.getZ(), 60, 8.0);
+                }
+                if (this.phaseTicks >= ROAR_TICKS) {
+                    setPhase(prey != null && distanceFlat(prey) <= 14 ? ATTACK : DIVE);
+                }
+            }
             case ROAM -> {
                 if (this.tickCount % 80 == 0) {
                     this.roamYaw += (this.random.nextFloat() - 0.5F) * 120.0F;

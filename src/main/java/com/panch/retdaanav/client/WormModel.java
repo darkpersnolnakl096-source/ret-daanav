@@ -107,8 +107,21 @@ public class WormModel extends CreatureModel {
                 return p.mix(ground(b, 1.0F), smooth((t - SandWorm.ERUPT_TICKS * 0.6F) / (SandWorm.ERUPT_TICKS * 0.4F)));
             }
             case SandWorm.ATTACK -> {
-                float strike = state.previousPhase == SandWorm.ERUPT ? 1.0F : smooth(t / 20.0F);
-                return ground(b, strike);
+                float rear = state.previousPhase == SandWorm.ERUPT || state.previousPhase == SandWorm.ROAR ? 1.0F : smooth(t / 20.0F);
+                // every bite: pull back, then slam the head down and forward
+                float at = t % 25.0F;
+                float back = smooth((at - 2.0F) / 6.0F) * (1.0F - smooth((at - 9.0F) / 3.0F));
+                float slam = smooth((at - 9.0F) / 4.0F) * (1.0F - smooth((at - 15.0F) / 8.0F));
+                Point p = ground(b, rear * (1.0F + 0.18F * back - 0.75F * slam));
+                float reach = Math.max(0.0F, 1.0F - b / 220.0F);
+                return new Point(p.u() + (55.0F * slam - 20.0F * back) * reach, p.h(), p.angle() - 0.25F * slam * reach);
+            }
+            case SandWorm.ROAR -> {
+                float up = smooth(t / 16.0F);
+                Point p = ground(b, up * 1.12F + 0.12F * (1.0F - up));
+                // shudder along the neck while screaming
+                float shake = up * Math.max(0.0F, 1.0F - b / 200.0F) * (float) Math.sin(t * 2.4F + b * 0.05F);
+                return new Point(p.u() + 5.0F * shake, p.h() + 3.0F * shake, p.angle() + 0.06F * shake);
             }
             default -> {
                 float down = state.previousPhase == SandWorm.ATTACK || state.previousPhase == SandWorm.ERUPT
@@ -147,6 +160,7 @@ public class WormModel extends CreatureModel {
         float speed = state.phase == SandWorm.ATTACK ? 0.25F : state.phase == SandWorm.ERUPT ? 0.15F : 0.07F;
         float open = 0.5F - 0.5F * (float) Math.cos(state.ageInTicks * speed * (float) Math.PI);
         if (state.phase == SandWorm.DIVE) open = 1.0F - smooth(state.phaseTime / 20.0F) * 0.7F;
+        if (state.phase == SandWorm.ROAR) open = 1.6F * smooth((state.phaseTime - 6.0F) / 8.0F);
         for (int jaw : jaws) {
             parts[jaw].xRot += 32.0F * open * DEG;
         }
