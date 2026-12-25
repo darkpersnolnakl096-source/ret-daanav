@@ -26,6 +26,7 @@ public class RetDaanavClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Atmosphere.register();
+        PhotoTour.register();
         add(RetDaanavMod.SAND_WORM, "ret_daanav", 2.1F, 5.0F, WormModel::new);
         add(RetDaanavMod.DRAGON, "ajgar_dragon", 3.0F, 6.0F, (root, geo) -> new CreatureModel(root, geo, 38.0F));
         add(RetDaanavMod.GIDDH, "giddh", 1.4F, 0.6F, (root, geo) -> new CreatureModel(root, geo, 12.0F));
