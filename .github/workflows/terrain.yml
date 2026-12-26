@@ -31,7 +31,7 @@ jobs:
           game=$!
           taken=" "
           while kill -0 $game 2>/dev/null; do
-            for name in $(grep -o 'PHOTO ready [a-z_]*' game.log | awk '{print $3}'); do
+            for name in $(grep -o 'PHOTO ready [a-z_0-9]*' game.log | awk '{print $3}'); do
               case "$taken" in *" $name "*) ;; *) sleep 8
                              last=$(ls -t run/screenshots/*.png 2>/dev/null | head -1); [ -n "$last" ] && mv "$last" /tmp/shots/$name.png || echo "no picture for $name"; taken="$taken$name ";; esac
             done

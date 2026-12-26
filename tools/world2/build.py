@@ -206,12 +206,11 @@ def foundation(fr, m=0, depth=4, rng=None):
             for y in range(min(ground(x, z), fr.y - 1), fr.y):
                 fr.set(u, y - fr.y, v, S(["cobblestone", "stone_bricks", "mossy_cobblestone", "andesite"][(x * 7 + y * 3 + z * 5) % 4]))
 
-def house(x, z, front, w, d, rng, style, big=False):
+def house(x, z, front, w, d, rng, style, big=False, tight=False):
     """A two storey timber house (one storey for cottages): stone base, jettied upper floor, steep roof."""
     two = big or rng.random() < .6
     fr = Frame(x, z, ground(x, z) + 1, front, w, d)
-    bx = fr.box(1)
-    level_pad(*bx, fr.y - 1)
+    level_pad(*fr.box(1), fr.y - 1, 2 if tight else 6)
     clear(*fr.box(3))
     foundation(fr, rng=rng)
     fill, post, roof = style["fill"], style["post"], ROOFS[style["roofs"][rng.integers(len(style["roofs"]))]]
@@ -465,6 +464,33 @@ def lamp(x, z):
     put(x, g + 4, z, lantern())
     clear(x, z, x, z)
 
+def tree(x, z, rng):
+    g = ground(x, z)
+    h = int(rng.integers(4, 7))
+    kind = "oak" if rng.random() < .8 else "flowering_azalea"
+    for dx in range(-3, 4):
+        for dz in range(-3, 4):
+            for dy in range(-2, 3):
+                if dx * dx + dz * dz + dy * dy * 2 <= 8 + rng.integers(-1, 2):
+                    put(x + dx, g + h + dy, z + dz, leaves(kind))
+    for y in range(1, h + 1):
+        put(x, g + y, z, log_("oak_log"))
+
+def garden(x, z, rng):
+    crop = [("wheat", 7), ("carrots", 7), ("beetroots", 3)][rng.integers(3)]
+    for dx in range(-2, 3):
+        for dz in range(-2, 3):
+            px, pz = x + dx, z + dz
+            g = ground(px, pz)
+            if abs(dx) == 2 or abs(dz) == 2:
+                if not (dx == 0 and dz == 2):
+                    put(px, g + 1, pz, leaves("oak"))
+            elif dx == 0:
+                put(px, g, pz, S("dirt_path"))
+            else:
+                put(px, g, pz, S("farmland", moisture="7"))
+                put(px, g + 1, pz, S(crop[0], age=str(crop[1])))
+
 def field(x, z, w, d, rng, crop):
     """A fenced, ploughed strip with water channels."""
     ys = [ground(x + i, z + j) for i in range(0, w, 3) for j in range(0, d, 3)]
@@ -611,8 +637,14 @@ def bridge(pts, rng):
                     put(px, yy, pz, stone_mix(rng))
         clear(x - 4, z - 4, x + 4, z + 4)
 
-def road(path, rng, width=2, lamps=True):
-    surf = [S("dirt_path"), S("dirt_path"), S("dirt_path"), S("coarse_dirt"), S("gravel"), S("packed_mud")]
+def road_surface(px, pz, paved):
+    """Calm, patchy road paint: one main block with soft blotches, not a chequerboard."""
+    n = math.sin(px * .41 + pz * .17) + math.sin(pz * .37 - px * .23) + math.sin((px + pz) * .11)
+    if paved:
+        return S("cobblestone" if n > .9 else "andesite" if n < -1.1 else "gravel" if (px * 7 + pz * 13) % 29 == 0 else "stone_bricks" if (px * 3 + pz * 5) % 17 == 0 else "cobblestone")
+    return S("coarse_dirt" if n > 1.3 else "packed_mud" if n < -1.8 else "dirt_path")
+
+def road(path, rng, width=2, lamps=True, paved=False):
     done = set()
     i = 0
     n = len(path)
@@ -632,7 +664,7 @@ def road(path, rng, width=2, lamps=True):
                     continue
                 done.add((px, pz)); ROAD.add((px, pz))
                 if get(px, ground(px, pz) + 1, pz) is None:
-                    put(px, ground(px, pz), pz, surf[rng.integers(6)])
+                    put(px, ground(px, pz), pz, road_surface(px, pz, paved))
                     put(px, ground(px, pz) + 1, pz, 0)
         clear(x - width - 2, z - width - 2, x + width + 2, z + width + 2)
         if lamps and i % 28 == 14 and i + 1 < n:
@@ -658,7 +690,7 @@ def dry_and_flat(box, slack=5):
             hs.append(ground(x, z))
     return max(hs) - min(hs) <= slack
 
-def houses_along(path, boxes, rng, style, road_w, chance=.9, limit=999, inside=None, big=False):
+def houses_along(path, boxes, rng, style, road_w, chance=.9, limit=999, inside=None, big=False, tight=False):
     count = 0
     for side in (1, -1):
         i = int(rng.integers(2, 8))
@@ -669,13 +701,15 @@ def houses_along(path, boxes, rng, style, road_w, chance=.9, limit=999, inside=N
             front = ("west" if nx > 0 else "east") if abs(nx) > abs(nz) else ("north" if nz > 0 else "south")
             w, d = int(rng.choice([7, 7, 9])), int(rng.choice([7, 8, 9, 11]))
             back = STEP[front]
-            off = road_w + 3 + max(w, d) // 2 + int(rng.integers(0, 3))
+            if tight:
+                w = 7; d = int(rng.choice([7, 7, 9]))
+            off = road_w + (1 if tight else 3) + max(w, d) // 2 + int(rng.integers(0, 2 if tight else 3))
             cx, cz = x - back[0] * off, z - back[1] * off
             fr = Frame(cx, cz, 0, front, w, d)
-            box = fr.box(1)
-            if (rng.random() < chance and free(boxes, box, 1) and off_road(box) and dry_and_flat(box)
+            box = fr.box(0 if tight else 1)
+            if (rng.random() < chance and free(boxes, box, 0 if tight else 1) and off_road(box) and dry_and_flat(box)
                     and (inside is None or inside(box))):
-                house(cx, cz, front, w, d, rng, style, big and rng.random() < .5)
+                house(cx, cz, front, w, d, rng, style, big and rng.random() < .5, tight)
                 boxes.append(box)
                 count += 1
                 i += w + 1
@@ -790,7 +824,7 @@ def capital(cx, cz, rng, style):
     streets = []
     def street(a, b_, w=3):
         p = find_path(a, b_, 4)
-        road(p, rng, w, lamps=True)
+        road(p, rng, w, lamps=True, paved=True)
         streets.append(p)
     for (gx, gz), out in gates:
         ox, oz = STEP[out]
@@ -800,12 +834,23 @@ def capital(cx, cz, rng, style):
                        (70, math.pi * .98, math.pi * 1.32), (70, -math.pi * .32, .02),
                       (55, .1, math.pi * .9), (84, .15, math.pi * .85), (55, math.pi * 1.04, math.pi * 1.28), (84, math.pi * 1.02, math.pi * 1.25)):
         arc = [(int(cx + r * math.cos(a)), int(cz + r * math.sin(a))) for a in np.linspace(a0, a1, int(r * abs(a1 - a0)))]
-        road(arc, rng, 2, lamps=False)
+        road(arc, rng, 2, lamps=False, paved=r < 60)
         streets.append(arc)
     inside = lambda bx: all(math.hypot(x - cx, z - cz) < R_WALL - 12 for x in (bx[0], bx[2]) for z in (bx[1], bx[3]))
     total = 0
     for p in streets:
-        total += houses_along(p, boxes, rng, style, 3, 1.0, inside=inside, big=True)
+        total += houses_along(p, boxes, rng, style, 3, 1.0, inside=inside, big=True, tight=True)
+    # kitchen gardens and shade trees in the gaps behind the houses
+    for _ in range(1400):
+        ang = rng.random() * 6.28; r = R_WALL * math.sqrt(rng.random()) * .9
+        x, z = int(cx + r * math.cos(ang)), int(cz + r * math.sin(ang))
+        box = (x - 3, z - 3, x + 3, z + 3)
+        if free(boxes, box, 0) and off_road(box) and dry_and_flat(box, 3):
+            if rng.random() < .6:
+                tree(x, z, rng)
+            else:
+                garden(x, z, rng)
+            boxes.append(box)
     return gates, total
 
 def village(vx, vz, toward, rng, style, index):
@@ -870,6 +915,21 @@ def apply(G, ex):
         road(p, rng, 2)
         road([(gx + ox * t, gz + oz * t) for t in range(-3, 10)], rng, 2, lamps=False)
         print("village", v, "houses", n, "fields", f, "road", len(p), flush=True)
+    # open ground round the walls, then the capital's own farms
+    cx, cz = cap
+    yy, xx = np.ogrid[-150:151, -150:151]
+    CLEAR[cz - 150 + HALF:cz + 151 + HALF, cx - 150 + HALF:cx + 151 + HALF] |= np.hypot(xx, yy) < 150
+    boxes, made = [], 0
+    for _ in range(500):
+        if made >= 22:
+            break
+        ang = rng.random() * 6.28; r = rng.uniform(128, 190)
+        fw, fd = int(rng.integers(14, 26)), int(rng.integers(14, 26))
+        x, z = int(cx + r * math.cos(ang) - fw / 2), int(cz + r * math.sin(ang) - fd / 2)
+        box = (x - 2, z - 2, x + fw + 2, z + fd + 2)
+        if free(boxes, box) and off_road(box) and dry_and_flat(box, 6) and field(x, z, fw, fd, rng, ["wheat", "wheat", "carrots", "potatoes", "beetroots"][rng.integers(5)]):
+            boxes.append(box); made += 1
+    print("capital fields", made, flush=True)
     # territory: boundary stones all round and watchtowers looking outward
     reach = max(math.hypot(v[0] - cap[0], v[1] - cap[1]) for v in villages) + 230
     for k, a in enumerate(np.linspace(0, 2 * math.pi, int(reach * 6.28 / 110), endpoint=False)):

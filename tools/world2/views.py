@@ -13,8 +13,8 @@ def settlement_views(H, sites, path):
     out, areas = [], [f"{cx},{cz},420"]
     def add(name, x, z, up, tx, tz, tup):
         out.append(f"{name} " + look(x, z, h(x, z) + up, tx, h(tx, tz) + tup, tz))
-    add("capital_air", cx + 120, cz + 190, 105, cx, cz - 20, 5)
-    add("capital_gate", cx + 14, cz + 150, 14, cx, cz + 80, 10)
+    add("capital_air", cx + 85, cz + 135, 82, cx, cz - 20, 0)
+    add("capital_gate", cx + 12, cz + 138, 11, cx, cz + 90, 10)
     add("market", cx + 30, cz + 34, 17, cx - 4, cz - 10, 4)
     add("keep", cx - 26, cz - 2, 30, cx, cz - 58, 16)
     add("street", cx + 2, cz + 62, 5, cx, cz + 10, 4)
