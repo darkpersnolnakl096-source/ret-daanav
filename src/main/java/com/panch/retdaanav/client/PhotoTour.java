@@ -54,6 +54,7 @@ final class PhotoTour {
                 announced = false;
             } else if (!announced && now - mark > 75000) {
                 announced = true;
+                net.minecraft.client.Screenshot.grab(c.gameDirectory, c.getMainRenderTarget(), message -> { });
                 System.out.println("PHOTO ready " + v[0]);
             } else if (now - mark > 90000) {
                 step++;
