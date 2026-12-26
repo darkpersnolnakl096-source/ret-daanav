@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Play the world and take pictures
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri imagemagick >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri xdotool >/dev/null
           chmod +x gradlew
           mkdir -p run/saves /tmp/shots && cp -r /tmp/w2/world run/saves/PanchII
           printf 'onboardAccessibility:false\npauseOnLostFocus:false\nrenderDistance:24\nsimulationDistance:5\ntutorialStep:none\nmaxFps:20\nsoundCategory_master:0.0\n' > run/options.txt
@@ -33,12 +33,13 @@ jobs:
           taken=" "
           while kill -0 $game 2>/dev/null; do
             for name in $(grep -o 'PHOTO ready [a-z_]*' game.log | awk '{print $3}'); do
-              case "$taken" in *" $name "*) ;; *) DISPLAY=:99 import -window root /tmp/shots/$name.png; taken="$taken$name ";; esac
+              case "$taken" in *" $name "*) ;; *) DISPLAY=:99 xdotool search --name Minecraft windowactivate 2>/dev/null; DISPLAY=:99 xdotool key F2; sleep 8
+                             last=$(ls -t run/screenshots/*.png 2>/dev/null | head -1); [ -n "$last" ] && mv "$last" /tmp/shots/$name.png; taken="$taken$name ";; esac
             done
             grep -q 'PHOTO done' game.log && break
             sleep 3
           done
-          DISPLAY=:99 import -window root /tmp/shots/zz_last_screen.png || true
+          ls -l /tmp/shots
           grep PHOTO game.log | cut -c1-200 | tail -30
       - name: Save pictures to a branch
         if: always()
