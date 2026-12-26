@@ -1,26 +1,31 @@
-"""Camera spots for the in-game photographs. python3 views.py outdir"""
-import sys, math
-import numpy as np
-from terrain import HALF
-out = sys.argv[1]
-H = np.load(f"{out}/terrain.npz")["H"]
-# name, camera x, z, yaw (180 looks north, 90 west, -90 east, 0 south), pitch, height above the ground around
-VIEWS = [("valley", 150, 1750, 180, 16, 45), ("kingdom_rivers", 100, -200, 180, 24, 75),
-         ("mountains", -500, -1850, 180, 8, 45), ("mountain_river", -1100, -2350, 200, 24, 70),
-         ("dragon_throne", 2900, -2250, 180, 4, 55), ("desert", -2700, 350, 130, 18, 55),
-         ("giant_forest", 3050, 250, 180, 24, 60), ("coast_sea", 300, 2650, 160, 22, 65)]
-# the highest summit of the northern range, seen from the valley in front of it
-ax = np.arange(-3800, 1700, 10)
-az = np.arange(-4000, -2200, 10)
-tops = H[np.ix_(az + HALF, ax + HALF)]
-i, j = np.unravel_index(np.argmax(tops), tops.shape)
-VIEWS.insert(2, ("snow_peaks", int(ax[j]) + 60, int(az[i]) + 420, 172, 0, -1))
-views, areas = [], []
-for name, x, z, yaw, pitch, up in VIEWS:
-    around = H[z + HALF - 40:z + HALF + 41, x + HALF - 40:x + HALF + 41]
-    y = max(int(around.max()), 62) + up if up >= 0 else max(int(around.max()) + 20, int(tops.max()) - 55)
-    views.append(f"{name} {x} {min(y, 315)} {z} {yaw} {pitch}")
-    ax = int(x - math.sin(math.radians(yaw)) * 230); az = int(z + math.cos(math.radians(yaw)) * 230)
-    areas.append(f"{ax},{az},420")
-open(f"{out}/views.txt", "w").write("\n".join(views) + "\n")
-print(" ".join(areas))
+"""Camera spots for the in-game photographs of the settlements."""
+import math
+
+def look(x, z, y, tx, ty, tz):
+    yaw = math.degrees(math.atan2(-(tx - x), tz - z))
+    pitch = math.degrees(math.atan2(y - ty, math.hypot(tx - x, tz - z)))
+    return f"{x} {y} {z} {yaw:.0f} {pitch:.0f}"
+
+def settlement_views(H, sites, path):
+    h = lambda x, z: max(int(H[z + 5000, x + 5000]), 62)
+    cx, cz = sites["capital"]
+    g = h(cx, cz)
+    out, areas = [], [f"{cx},{cz},420"]
+    def add(name, x, z, up, tx, tz, tup):
+        out.append(f"{name} " + look(x, z, h(x, z) + up, tx, h(tx, tz) + tup, tz))
+    add("capital_air", cx + 120, cz + 190, 105, cx, cz - 20, 5)
+    add("capital_gate", cx + 14, cz + 150, 14, cx, cz + 80, 10)
+    add("market", cx + 30, cz + 34, 17, cx - 4, cz - 10, 4)
+    add("keep", cx - 26, cz - 2, 30, cx, cz - 58, 16)
+    add("street", cx + 2, cz + 62, 5, cx, cz + 10, 4)
+    for i, (vx, vz) in enumerate(sites["villages"][:2]):
+        add(f"village_{i + 1}", vx + 55, vz + 75, 42, vx, vz, 2)
+        areas.append(f"{vx},{vz},300")
+    vx, vz = sites["villages"][0]
+    add("village_lane", vx + 22, vz + 26, 9, vx - 6, vz - 8, 3)
+    if sites["towers"]:
+        tx, tz = sites["towers"][0]
+        add("watchtower", tx + 30, tz + 40, 24, tx, tz, 16)
+        areas.append(f"{tx},{tz},250")
+    open(path, "w").write("\n".join(out) + "\n")
+    return [tuple(int(v) for v in a.split(",")) for a in areas]

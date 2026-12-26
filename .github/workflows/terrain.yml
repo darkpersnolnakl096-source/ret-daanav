@@ -16,8 +16,7 @@ jobs:
           pip install -q numpy scipy numba pillow
           cd tools/world2
           python3 terrain.py /tmp/w2
-          areas=$(python3 views.py /tmp/w2)
-          python3 export.py /tmp/w2 $areas
+          PHOTOS=1 python3 export.py /tmp/w2
       - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: temurin }
       - uses: gradle/actions/setup-gradle@v5

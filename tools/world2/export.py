@@ -465,7 +465,7 @@ def chunk(m, things, li, lj, wx, wz):
     yi = hh + 65
     n1, n2, n3 = m["n1"][sl], m["n2"][sl], m["n3"][sl]
     wet = m["wet"][sl]
-    free = ~wet & (yi < 383)
+    free = ~wet & (yi < 383) & ~m["keep_off"][sl]
     def plant(mask, choices):
         ch = np.array(choices, np.uint16)
         a[yi[mask], zz[mask], xx[mask]] = ch[pick[mask] % len(ch)]
@@ -515,6 +515,9 @@ def chunk(m, things, li, lj, wx, wz):
                 solid = kind in ("rock", "srock", "spire")
                 w = (cur == 0) | np.isin(cur, [short, fern, SNOW, tall_lo, tall_hi]) | (solid & (cur != WATER))
                 a[y[w], z[w], x[w]] = vv[w]
+    for (x_, y_, z_), state in G.get("over", {}).get((wx, wz), {}).items():
+        if -64 <= y_ < 320:
+            a[y_ + 64, z_ & 15, x_ & 15] = state
     bc = bio[2::4, 2::4]
     u, inv = np.unique(np.broadcast_to(bc, (4, 4, 4)), return_inverse=True)
     biomes = {"palette": ["minecraft:" + BIOMES[i] for i in u.tolist()]}
@@ -539,13 +542,23 @@ def chunk(m, things, li, lj, wx, wz):
             bs["data"] = pack(inv.ravel(), max(4, (len(u) - 1).bit_length()))
         secs.append({"Y": Byte(s - 4), "block_states": bs, "biomes": biomes})
     return nbt({"DataVersion": 4671, "xPos": wx, "yPos": -4, "zPos": wz, "Status": "minecraft:full",
-                "LastUpdate": Long(0), "InhabitedTime": Long(0), "isLightOn": Byte(0), "sections": secs, "block_entities": []})
+                "LastUpdate": Long(0), "InhabitedTime": Long(0), "isLightOn": Byte(0), "sections": secs, "block_entities": G.get("be", {}).get((wx, wz), [])})
+
+def window(a, x0, z0):
+    ix = np.clip(np.arange(x0, x0 + 512) + HALF, 0, SIZE - 1)
+    iz = np.clip(np.arange(z0, z0 + 512) + HALF, 0, SIZE - 1)
+    return a[np.ix_(iz, ix)]
 
 def region(job):
     rx, rz = job
     x0, z0 = rx * 512, rz * 512
     m = paint(x0, z0, 512)
     things = place_things(m, x0, z0, 0)
+    keep_off = G.get("clear")
+    if keep_off is not None:
+        for key, items in things.items():
+            things[key] = [t for t in items if not keep_off[min(max(t[2] + z0 + HALF, 0), SIZE - 1), min(max(t[0] + x0 + HALF, 0), SIZE - 1)]]
+    m["keep_off"] = np.zeros((512, 512), bool) if keep_off is None else window(keep_off, x0, z0)
     loc = bytearray(4096); ts = bytearray(4096); body = bytearray(); sector = 2; n = 0
     for lz in range(32):
         for lx in range(32):
@@ -604,8 +617,13 @@ if __name__ == "__main__":
     ang = np.linspace(0, 6.283, 200)
     ring = [G["H"][int(THRONE[1] + 165 * math.sin(a)) + HALF, int(THRONE[0] + 165 * math.cos(a)) + HALF] for a in ang]
     G["lava_level"] = int(min(ring)) - 1
+    import build, views
+    sites = build.apply(G, sys.modules[__name__])
+    json.dump(sites, open(f"{OUT}/sites.json", "w"))
     os.makedirs(f"{OUT}/world/region", exist_ok=True)
     areas = [tuple(int(v) for v in s.split(",")) for s in sys.argv[2:]]
+    if os.environ.get("PHOTOS"):
+        areas = views.settlement_views(G["H"], sites, f"{OUT}/views.txt")
     if areas:
         jobs = sorted({(rx, rz) for x, z, r in areas
                        for rx in range((x - r) // 512, (x + r) // 512 + 1) for rz in range((z - r) // 512, (z + r) // 512 + 1)
@@ -619,5 +637,6 @@ if __name__ == "__main__":
             if i % 10 == 9 or i == len(jobs) - 1:
                 print(i + 1, "/", len(jobs), "regions", total, "chunks", int(time.time() - t), "s", flush=True)
     spawn = start_point()
+    print("over", len(G["over"]), "chunks")
     level_dat(f"{OUT}/world", spawn)
     print("spawn", spawn)
