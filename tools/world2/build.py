@@ -2,7 +2,7 @@
 fills G['over'] with their blocks (grouped by chunk) and G['clear'] with where nothing wild may grow.
 First one built: Suryagarh, the river kingdom - a walled capital, four villages, roads, bridges,
 watchtowers and boundary stones."""
-import math, heapq
+import math, heapq, sys
 import numpy as np
 from scipy import ndimage
 
@@ -33,11 +33,16 @@ def clear(x0, z0, x1, z1):
     CLEAR[max(0, z0 + HALF):z1 + HALF + 1, max(0, x0 + HALF):x1 + HALF + 1] = True
 
 BE = {}
+LANES = []
 ROAD = set()
+sys.modules.setdefault("build", sys.modules[__name__])
+rng_trim = np.random.default_rng(77)
 
 def off_road(box):
     x0, z0, x1, z1 = box
     return not any((x, z) in ROAD for x in range(x0, x1 + 1) for z in range(z0, z1 + 1))
+import detail
+
 def block_entity(x, y, z, data):
     BE.setdefault((x >> 4, z >> 4), []).append(dict(data, x=x, y=y, z=z, keepPacked=0))
 
@@ -124,6 +129,7 @@ def gable_roof(fr, u0, u1, v0, v1, y, kind, gable_fill, along="v"):
             fr.set(s, yy, r, state)
         else:
             fr.set(r, yy, s, state)
+    trim = "spruce" if kind in ("dark_oak", "deepslate_tile", "mangrove") else "dark_oak"
     level = 0
     while lo + level <= hi - level:
         a, c = lo + level, hi - level
@@ -133,8 +139,8 @@ def gable_roof(fr, u0, u1, v0, v1, y, kind, gable_fill, along="v"):
                 at(a, r, y + level, slab(kind))
                 at(a, r, y + level - 1, S(kind.replace("brick", "bricks").replace("tile", "tiles") if kind in ("brick", "deepslate_tile") else kind + "_planks"))
                 continue
-            at(a, r, y + level, stair(kind, up_lo))
-            at(c, r, y + level, stair(kind, up_hi))
+            at(a, r, y + level, stair(trim if end else kind, up_lo))
+            at(c, r, y + level, stair(trim if end else kind, up_hi))
             if end:   # dark underside of the overhang
                 at(a, r, y + level - 1, stair(kind, up_hi, "top"))
                 at(c, r, y + level - 1, stair(kind, up_lo, "top"))
@@ -145,6 +151,11 @@ def gable_roof(fr, u0, u1, v0, v1, y, kind, gable_fill, along="v"):
             for s in range(a + 1, c):
                 for r in range(run0 + 1, run1):
                     at(s, r, y + level, 0)
+        if c - a <= 1:          # ridge
+            for r in range(run0 - 1, run1 + 2):
+                at(a, r, y + level + 1, slab(trim))
+                if c != a:
+                    at(c, r, y + level + 1, slab(trim))
         level += 1
     # a beam and a small window in each gable
     mid = (span0 + span1) // 2
@@ -178,6 +189,13 @@ def walls(fr, u0, u1, v0, v1, y0, height, fill, post, windows=True, rng=None):
                 sides = ("left", "right") if along_u else ("front", "back")
                 wy = y0 + 1
                 fr.set(u, wy, v, pane(fr.dir(sides[0]), fr.dir(sides[1])))
+                ou, ov = {"front": (0, -1), "back": (0, 1), "left": (-1, 0), "right": (1, 0)}[side]
+                opposite = {"front": "back", "back": "front", "left": "right", "right": "left"}[side]
+                fr.set(u + ou, wy + 1, v + ov, stair("spruce", fr.dir(opposite), "top"))
+                for na in (a - 1, a + 1):
+                    if na in posts and rng is not None:
+                        su, sv = (na, fixed) if along_u else (fixed, na)
+                        fr.set(su + ou, wy, sv + ov, trapdoor("dark_oak", fr.dir(side)))
                 if rng is not None and rng.random() < .7:
                     du, dv = {"front": (0, -1), "back": (0, 1), "left": (-1, 0), "right": (1, 0)}[side]
                     fr.set(u + du, wy - 1, v + dv, trapdoor("spruce", fr.dir(side), "top", False))
@@ -257,14 +275,7 @@ def house(x, z, front, w, d, rng, style, big=False, tight=False):
     fr.set(1, 0, 1, S("crafting_table"))
     fr.set(1, 0, 2, S("barrel", facing="up", open="false"))
     fr.set(du, top - 5 if two else 3, d // 2, lantern(True))
-    # yard odds and ends
-    for _ in range(int(rng.integers(2, 6))):
-        side = -1 if rng.random() < .5 else w
-        v = int(rng.integers(0, d))
-        item = [S("barrel", facing="up", open="false"), log_("hay_block"), S("composter", level="3"),
-                leaves("oak"), S("flowering_azalea_leaves", persistent="true", distance="7", waterlogged="false"),
-                log_("spruce_log", "x")][rng.integers(6)]
-        fr.set(side, 0, v, item)
+    detail.dress_house(fr, rng, two, top)
 
 # ---------------------------------------------------------------- public buildings
 def stone_mix(rng):
@@ -298,9 +309,11 @@ def round_tower(cx, cz, r, base, height, rng, roof="deepslate_tile", banner="red
     y, rad = top + 5, r + 1
     while rad >= 0:
         for dx, dz in disk(rad):
-            if math.hypot(dx, dz) > rad - 1.2:
+            q = math.hypot(dx, dz)
+            if q > rad - 1.3:
+                inward = ("west" if dx > 0 else "east") if abs(dx) >= abs(dz) else ("north" if dz > 0 else "south")
                 put(cx + dx, y, cz + dz, S(roof + "s" if roof == "deepslate_tile" else roof + "_planks"))
-                put(cx + dx, y + 1, cz + dz, slab(roof))
+                put(cx + dx, y + 1, cz + dz, stair(roof, inward) if rad > 0 else slab(roof))
         y += 2 if rad > 1 else 1
         rad -= 1
     for i in range(4):
@@ -312,6 +325,19 @@ def round_tower(cx, cz, r, base, height, rng, roof="deepslate_tile", banner="red
             put(cx + dx, y, cz + dz, 0)
             put(cx + dx, y + 1, cz + dz, 0)
     put(cx, base + 1, cz, lantern())
+    for dx, dz, f, side_f in ((r, 0, "east", "z"), (-r, 0, "west", "z"), (0, r, "south", "x"), (0, -r, "north", "x")):
+        ox, oz = STEP[f]
+        for y in range(base + 4, base + height - 2, 6):     # sill and hood round every slit
+            detail.put_free(cx + dx + ox, y - 1, cz + dz + oz, stair("stone_brick", {"east": "west", "west": "east", "north": "south", "south": "north"}[f], "top"))
+            detail.put_free(cx + dx + ox, y + 2, cz + dz + oz, slab("stone_brick"))
+        if rng.random() < .5:
+            detail.wall_banner(cx + dx + ox, base + height - 4, cz + dz + oz, f, banner)
+    for dx, dz in disk(r + 1):                              # plinth and string courses
+        q = math.hypot(dx, dz)
+        if q > r + .35:
+            f = ("west" if dx > 0 else "east") if abs(dx) >= abs(dz) else ("north" if dz > 0 else "south")
+            detail.put_free(cx + dx, ground(cx + dx, cz + dz) + 1, cz + dz, stair("cobblestone", f))
+            detail.put_free(cx + dx, base + height // 2, cz + dz, slab("stone_brick", "top"))
 
 def curtain_wall(points, rng, height=9, gates=()):
     """A thick crenellated wall through the points, stepping with the ground."""
@@ -341,6 +367,32 @@ def curtain_wall(points, rng, height=9, gates=()):
             put(x, top + 1, z, S("stone_bricks") if (x + z) % 3 else wall_block("stone_brick", ()))
             if (x + z) % 3 == 0:
                 put(x, top, z, S("chiseled_stone_bricks"))
+    wall_trim(points, cells, height, gates)
+
+def wall_trim(points, cells, height, gates):
+    """Buttresses and banners on the outer face, stairs at the foot."""
+    mx = sum(p[0] for p in points) / len(points); mz = sum(p[1] for p in points) / len(points)
+    n = 0
+    for (x, z), (k, nx, nz) in sorted(cells.items(), key=lambda c: math.atan2(c[0][1] - mz, c[0][0] - mx)):
+        if abs(k) != 1 or any(math.hypot(x - gx, z - gz) < 8 for gx, gz in gates):
+            continue
+        ox, oz = x - mx, z - mz
+        f = ("east" if ox > 0 else "west") if abs(ox) > abs(oz) else ("south" if oz > 0 else "north")
+        px, pz = x + STEP[f][0], z + STEP[f][1]
+        if (px, pz) in cells or math.hypot(px - mx, pz - mz) < math.hypot(x - mx, z - mz) or wet(px, pz):
+            continue
+        back = {"east": "west", "west": "east", "north": "south", "south": "north"}[f]
+        g = ground(px, pz)
+        n += 1
+        if n % 9 == 0:
+            for y in range(g + 1, g + height - 2):
+                detail.put_free(px, y, pz, stone_mix(rng_trim))
+            detail.put_free(px, g + height - 2, pz, stair("stone_brick", back))
+        else:
+            detail.put_free(px, g + 1, pz, stair("cobblestone", back))
+            detail.put_free(px, g + height - 1, pz, stair("stone_brick", back, "top"))
+            if n % 27 == 13:
+                detail.wall_banner(px, g + height - 3, pz, f)
 
 def gatehouse(x, z, outward, rng, banner):
     """Two towers and an arch with a portcullis, the road passing through."""
@@ -840,6 +892,16 @@ def capital(cx, cz, rng, style):
     total = 0
     for p in streets:
         total += houses_along(p, boxes, rng, style, 3, 1.0, inside=inside, big=True, tight=True)
+    total += detail.infill(cx, cz, R_WALL - 12, rng, style, boxes, 2500, 45)
+    for p in streets[:4]:
+        detail.festoon(p, rng)
+    inside_road = [c for c in ROAD if math.hypot(c[0] - cx, c[1] - cz) < R_WALL - 8]
+    detail.roadside(inside_road, rng, 170)
+    for k in range(7):
+        a = k * .9 + .4
+        stall(int(cx + 12.5 * math.cos(a)), int(cz + 12.5 * math.sin(a)), rng)
+    detail.populate(inside_road, rng, 55, (("cat", 8), ("chicken", 6)))
+    detail.populate([c for c in inside_road if math.hypot(c[0] - cx, c[1] - cz) < 18], rng, 18, (("iron_golem", 1),))
     # kitchen gardens and shade trees in the gaps behind the houses
     for _ in range(1400):
         ang = rng.random() * 6.28; r = R_WALL * math.sqrt(rng.random()) * .9
@@ -887,12 +949,19 @@ def village(vx, vz, toward, rng, style, index):
         if free(boxes, box) and off_road(box) and dry_and_flat(box, 5):
             windmill(x, z, "south", rng); boxes.append(box)
             break
+    n += detail.infill(vx, vz, 62, rng, style, boxes, 900, 12)
+    detail.pens(vx, vz, rng, boxes, ("cow", "sheep", "pig", "chicken"), 24, 80)
+    near = [c for c in ROAD if math.hypot(c[0] - vx, c[1] - vz) < 62]
+    detail.roadside(near, rng, 45)
+    detail.scatter_trees(vx, vz, 8, 75, rng, boxes, 500, 40)
+    detail.populate(near, rng, 16, (("cat", 2), ("horse", 2), ("chicken", 4)))
+    LANES.append(lane)
     return n, made
 
 def apply(G, ex):
     global H, W, OVER, CLEAR, B
     H, W, B = G["H"], G["water"], ex.b
-    OVER = {}; BE.clear(); ROAD.clear()
+    OVER = {}; BE.clear(); ROAD.clear(); detail.ENTS.clear(); LANES.clear()
     CLEAR = np.zeros(H.shape, bool)
     rng = np.random.default_rng(1500)
     style = dict(fill=[S("calcite"), S("calcite"), S("calcite"), S("white_terracotta")],
@@ -930,6 +999,8 @@ def apply(G, ex):
         if free(boxes, box) and off_road(box) and dry_and_flat(box, 6) and field(x, z, fw, fd, rng, ["wheat", "wheat", "carrots", "potatoes", "beetroots"][rng.integers(5)]):
             boxes.append(box); made += 1
     print("capital fields", made, flush=True)
+    detail.pens(cx, cz, rng, boxes, ("cow", "sheep", "horse", "pig"), 125, 180)
+    print("orchard trees", detail.scatter_trees(cx, cz, 122, 190, rng, boxes, 2500, 130), flush=True)
     # territory: boundary stones all round and watchtowers looking outward
     reach = max(math.hypot(v[0] - cap[0], v[1] - cap[1]) for v in villages) + 230
     for k, a in enumerate(np.linspace(0, 2 * math.pi, int(reach * 6.28 / 110), endpoint=False)):
@@ -942,8 +1013,10 @@ def apply(G, ex):
             if dry_and_flat((x - 6, z - 6, x + 6, z + 6), 6):
                 watchtower(x, z, rng, BANNER); towers.append((x, z))
                 break
+    G["ents"] = list(detail.ENTS)
+    print("people and animals", len(detail.ENTS), flush=True)
     G["over"] = {k: v for k, v in OVER.items()}
     G["be"] = dict(BE)
     G["clear"] = CLEAR
     print("blocks placed", sum(len(v) for v in OVER.values()), "towers", len(towers), flush=True)
-    return dict(capital=cap, villages=villages, towers=towers, reach=reach)
+    return dict(lanes=LANES, capital=cap, villages=villages, towers=towers, reach=reach)

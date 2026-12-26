@@ -465,6 +465,7 @@ def chunk(m, things, li, lj, wx, wz):
     yi = hh + 65
     n1, n2, n3 = m["n1"][sl], m["n2"][sl], m["n3"][sl]
     wet = m["wet"][sl]
+    keep_off = G.get("clear")
     free = ~wet & (yi < 383) & ~m["keep_off"][sl]
     def plant(mask, choices):
         ch = np.array(choices, np.uint16)
@@ -518,6 +519,16 @@ def chunk(m, things, li, lj, wx, wz):
     for (x_, y_, z_), state in G.get("over", {}).get((wx, wz), {}).items():
         if -64 <= y_ < 320:
             a[y_ + 64, z_ & 15, x_ & 15] = state
+    if keep_off is not None:
+        # meadow plants back over the settlement ground
+        yy_ = np.minimum(yi, 383)
+        lawn = m["keep_off"][sl] & ~wet & (top == GRASS) & (a[yy_, zz, xx] == 0) & (a[yy_ - 1, zz, xx] == GRASS)
+        r2 = cr.random((16, 16))
+        plant(lawn & (r2 < .24), [short])
+        plant(lawn & (r2 >= .24) & (r2 < .31), flowers[(wx + wz) % len(flowers)])
+        tl = lawn & (r2 >= .31) & (r2 < .34) & (a[np.minimum(yi + 1, 383), zz, xx] == 0)
+        a[yi[tl], zz[tl], xx[tl]] = tall_lo
+        a[np.minimum(yi[tl] + 1, 383), zz[tl], xx[tl]] = tall_hi
     bc = bio[2::4, 2::4]
     u, inv = np.unique(np.broadcast_to(bc, (4, 4, 4)), return_inverse=True)
     biomes = {"palette": ["minecraft:" + BIOMES[i] for i in u.tolist()]}
@@ -576,6 +587,34 @@ def region(job):
     with open(f"{OUT}/world/region/r.{rx}.{rz}.mca", "wb") as f:
         f.write(loc + ts + body)
     return n
+
+def write_entities(world):
+    """People and animals, in the separate entity region files."""
+    chunks = {}
+    ids = np.random.default_rng(99)
+    for x, y, z, kind, extra in G.get("ents", []):
+        ent = {"id": "minecraft:" + kind, "Pos": [x + .5, float(y), z + .5], "Motion": [0.0, 0.0, 0.0],
+               "Rotation": [Float(ids.uniform(-180, 180)), Float(0)], "OnGround": Byte(1), "PersistenceRequired": Byte(1),
+               "UUID": ids.integers(-2**31, 2**31 - 1, 4).astype(np.int32)}
+        ent.update(extra)
+        chunks.setdefault((x >> 4, z >> 4), []).append(ent)
+    regions = {}
+    for c, ents in chunks.items():
+        regions.setdefault((c[0] >> 5, c[1] >> 5), {})[c] = ents
+    os.makedirs(f"{world}/entities", exist_ok=True)
+    for (rx, rz), cs in regions.items():
+        loc = bytearray(4096); ts = bytearray(4096); body = bytearray(); sector = 2
+        for (cx, cz), ents in cs.items():
+            data = zlib.compress(nbt({"DataVersion": 4671, "Position": np.array([cx, cz], np.int32), "Entities": ents}))
+            rec = struct.pack(">iB", len(data) + 1, 2) + data
+            cnt = (len(rec) + 4095) // 4096
+            body += rec + b"\0" * (cnt * 4096 - len(rec))
+            i = 4 * ((cx & 31) + (cz & 31) * 32)
+            loc[i:i + 4] = struct.pack(">I", (sector << 8) | cnt)
+            ts[i:i + 4] = struct.pack(">I", int(time.time()))
+            sector += cnt
+        with open(f"{world}/entities/r.{rx}.{rz}.mca", "wb") as f:
+            f.write(loc + ts + body)
 
 def level_dat(world, spawn):
     flat = {"type": "minecraft:flat", "settings": {"biome": "minecraft:the_void", "features": Byte(0), "lakes": Byte(0),
@@ -639,4 +678,5 @@ if __name__ == "__main__":
     spawn = start_point()
     print("over", len(G["over"]), "chunks")
     level_dat(f"{OUT}/world", spawn)
+    write_entities(f"{OUT}/world")
     print("spawn", spawn)
