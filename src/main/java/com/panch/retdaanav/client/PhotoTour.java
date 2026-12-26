@@ -38,6 +38,7 @@ final class PhotoTour {
                 step = 0;
                 mark = 0;
                 c.options.hideGui = true;
+                c.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
                 c.setScreen(null);
                 for (String cmd : new String[]{"gamemode spectator", "time set 3000", "weather clear", "gamerule advance_time false"}) {
                     c.player.connection.sendCommand(cmd);
@@ -52,11 +53,11 @@ final class PhotoTour {
                 c.player.connection.sendCommand("tp @s " + v[1] + " " + v[2] + " " + v[3] + " " + v[4] + " " + v[5]);
                 mark = now;
                 announced = false;
-            } else if (!announced && now - mark > 75000) {
+            } else if (!announced && now - mark > 60000) {
                 announced = true;
                 net.minecraft.client.Screenshot.grab(c.gameDirectory, c.getMainRenderTarget(), message -> { });
                 System.out.println("PHOTO ready " + v[0]);
-            } else if (now - mark > 90000) {
+            } else if (now - mark > 68000) {
                 step++;
                 mark = 0;
                 if (step >= lines.size()) {

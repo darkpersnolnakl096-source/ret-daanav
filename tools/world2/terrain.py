@@ -256,7 +256,7 @@ def shape(D, sea, h):
     off = ndimage.distance_transform_edt(sea) * CELL
     inland = ndimage.distance_transform_edt(~sea) * CELL
     cliffy = ss(.52, .66, fbm(x, z, 900, 21))
-    shore = SEA + 1 + (y - SEA - 1) * np.maximum(ss(0, 260, inland), cliffy * ss(0, 30, inland))
+    shore = SEA + 1 + (y - SEA - 1) * np.maximum(ss(0, 130, inland), cliffy * ss(0, 30, inland))
     y = np.where(sea, y, shore)
     floor = SEA - 3 - 20 * ss(20, 420, off) - 34 * ss(420, 1300, off) + (fbm(x, z, 230, 22) - .5) * 14
     # the abyss: a long trench where the Leviathan rules, and a shelf above it with drowned ruins
@@ -293,14 +293,14 @@ def rivers(D, sea, y):
         keep = np.isin(lab, 1 + np.nonzero((sizes > 100) & (sizes < 2600))[0]) & (D['desert'] < .3) & (D['throne'] < .3)
         lake[keep] = np.floor(filled[keep]).astype(np.int16)
     THRESH = 1700                                  # cells of catchment before water shows
-    isr = (area > THRESH) & ~wet & (D['desert'] < .6)
+    isr = (area > THRESH) & ~wet & (D['desert'] < .6) & (D['throne'] < .3)
     flat = isr.ravel()
     fed = np.zeros(M * M, bool)
     r = recv[flat]; fed[r[r >= 0]] = True
     heads = np.nonzero(flat & ~fed)[0]
     heads = heads[np.argsort(-filled.ravel()[heads])]
     done = np.zeros(M * M, bool)
-    sand = D['desert'].ravel() > .45
+    sand = ((D['desert'] > .45) | (D['throne'] > .3)).ravel()
     paths = []
     for k in heads:
         path = []
