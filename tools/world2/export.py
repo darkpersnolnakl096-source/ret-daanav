@@ -288,7 +288,8 @@ def paint(x0, z0, w):
     put(lap & (n3 > .46), GRAVEL)
     put(lap & (n3 < .4), SAND)
     put(lap & (n2 > .6), MOSS)
-    by_sea = ndimage.maximum_filter((wet & (W == SEA) & ~R).astype(np.uint8), 33).astype(bool)
+    open_sea = ndimage.binary_opening(wet & (W == SEA) & ~R, iterations=5)      # ponds get no beach
+    by_sea = ndimage.distance_transform_edt(~open_sea) <= 16
     shore = ~wet & (H <= SEA + 2) & ~th & (W <= SEA) & ~rocky & by_sea
     put(shore, SAND, SAND)
     bio[shore] = BI["beach"]
