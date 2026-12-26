@@ -33,8 +33,8 @@ jobs:
           taken=" "
           while kill -0 $game 2>/dev/null; do
             for name in $(grep -o 'PHOTO ready [a-z_]*' game.log | awk '{print $3}'); do
-              case "$taken" in *" $name "*) ;; *) DISPLAY=:99 xdotool search --name Minecraft windowactivate 2>/dev/null; DISPLAY=:99 xdotool key F2; sleep 8
-                             last=$(ls -t run/screenshots/*.png 2>/dev/null | head -1); [ -n "$last" ] && mv "$last" /tmp/shots/$name.png; taken="$taken$name ";; esac
+              case "$taken" in *" $name "*) ;; *) DISPLAY=:99 xdotool mousemove 640 360 key F2 || true; sleep 8
+                             last=$(ls -t run/screenshots/*.png 2>/dev/null | head -1); [ -n "$last" ] && mv "$last" /tmp/shots/$name.png || echo "no picture for $name"; taken="$taken$name ";; esac
             done
             grep -q 'PHOTO done' game.log && break
             sleep 3
