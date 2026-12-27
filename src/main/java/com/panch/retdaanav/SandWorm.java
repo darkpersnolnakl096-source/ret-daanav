@@ -272,6 +272,16 @@ public class SandWorm extends Monster {
             this.roamYaw = yaw + 180.0F;
             return;
         }
+        // above the sand it may not push through walls, houses or cliffs; under it, anything goes
+        if (phase() == ROAM) {
+            double reach = this.getBbWidth() / 2 + 2.0;
+            int front = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    (int) Math.floor(nx - Math.sin(rad) * reach), (int) Math.floor(nz + Math.cos(rad) * reach));
+            if (front - this.getY() > 3.0) {
+                this.roamYaw = yaw + 150.0F;
+                return;
+            }
+        }
         int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ahead.getX(), ahead.getZ());
         double y = this.getY() + Math.max(-0.5, Math.min(0.5, ground - this.getY()));
         this.setPos(nx, y, nz);

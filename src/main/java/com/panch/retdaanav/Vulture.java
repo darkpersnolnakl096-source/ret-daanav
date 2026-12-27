@@ -139,6 +139,6 @@ public class Vulture extends Creature {
         double yaw = Math.toRadians(this.getYRot());
         double rise = Mth.clamp(to.y * 0.15, -speed, speed);
         double forward = Math.min(speed, Math.hypot(to.x, to.z));
-        this.setPos(getX() - Math.sin(yaw) * forward, getY() + rise, getZ() + Math.cos(yaw) * forward);
+        glide(getX() - Math.sin(yaw) * forward, getY() + rise, getZ() + Math.cos(yaw) * forward);
     }
 }

@@ -166,6 +166,39 @@ public abstract class Creature extends Mob {
                 EntitySelector.NO_CREATIVE_OR_SPECTATOR);
     }
 
+    /** True if the body (or the head in front of it) would be inside solid blocks at this spot. */
+    protected boolean blocked(double x, double y, double z) {
+        float w = this.getBbWidth(), h = this.getBbHeight();
+        double trim = Math.min(0.4, w * 0.1);
+        AABB box = this.getBoundingBox().move(x - this.getX(), y - this.getY(), z - this.getZ()).deflate(trim);
+        if (this.level().getBlockCollisions(this, box).iterator().hasNext()) {
+            return true;
+        }
+        double yaw = Math.toRadians(this.getYRot()), reach = w * 0.75;
+        net.minecraft.core.BlockPos head = net.minecraft.core.BlockPos.containing(
+                x - Math.sin(yaw) * reach, y + h * 0.5, z + Math.cos(yaw) * reach);
+        return !this.level().getBlockState(head).getCollisionShape(this.level(), head).isEmpty();
+    }
+
+    /** Move without passing through blocks: go round, or over, whatever is in the way. */
+    protected void glide(double x, double y, double z) {
+        // one that is already inside something (spawned or built over) must be able to get out
+        if (!blocked(x, y, z) || blocked(this.getX(), this.getY(), this.getZ())) {
+            this.setPos(x, y, z);
+        } else if (!blocked(this.getX(), this.getY() + 0.4, this.getZ())) {
+            this.setPos(this.getX(), this.getY() + 0.4, this.getZ());
+        } else if (!blocked(x, this.getY(), this.getZ())) {
+            this.setPos(x, this.getY(), this.getZ());
+        } else if (!blocked(this.getX(), this.getY(), z)) {
+            this.setPos(this.getX(), this.getY(), z);
+        } else {
+            float turned = this.getYRot() + 20.0F;
+            this.setYRot(turned);
+            this.yBodyRot = turned;
+            this.yHeadRot = turned;
+        }
+    }
+
     /** Turn the body without moving. */
     protected void turnTo(Vec3 at, float turn) {
         Vec3 to = at.subtract(this.position());

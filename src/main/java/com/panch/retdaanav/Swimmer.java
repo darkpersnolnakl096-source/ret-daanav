@@ -133,9 +133,10 @@ public class Swimmer extends Creature {
         }
         double yaw = Math.toRadians(this.getYRot());
         double nx = this.getX() - Math.sin(yaw) * speed, nz = this.getZ() + Math.cos(yaw) * speed;
-        if (water(level, nx, this.getY() + rise + 0.2, nz)) {
+        boolean stuck = blocked(this.getX(), this.getY(), this.getZ());
+        if (water(level, nx, this.getY() + rise + 0.2, nz) && (stuck || !blocked(nx, this.getY() + rise, nz))) {
             this.setPos(nx, this.getY() + rise, nz);
-        } else if (water(level, nx, this.getY() + 0.2, nz)) {
+        } else if (water(level, nx, this.getY() + 0.2, nz) && (stuck || !blocked(nx, this.getY(), nz))) {
             this.setPos(nx, this.getY(), nz); // surface or floor in the way: swim level
         } else {
             // a wall ahead: turn away and choose somewhere else
@@ -199,7 +200,8 @@ public class Swimmer extends Creature {
         if (wet != nextWet) {
             splash(level, next);
         }
-        if (!nextWet && !level.getBlockState(BlockPos.containing(next)).isAir()) {
+        if (!nextWet && !level.getBlockState(BlockPos.containing(next)).isAir()
+                || blocked(next.x, next.y, next.z) && !blocked(getX(), getY(), getZ())) {
             this.leap = null; // ran into something: stop short of it
             return;
         }

@@ -319,7 +319,7 @@ public class Dragon extends Creature {
         this.yHeadRot = yaw;
         this.setXRot(0);
         double r = Math.toRadians(yaw);
-        this.setPos(getX() - Math.sin(r) * forward, getY() + up, getZ() + Math.cos(r) * forward);
+        glide(getX() - Math.sin(r) * forward, getY() + up, getZ() + Math.cos(r) * forward);
     }
 
     private void attack(ServerLevel level) {
@@ -340,7 +340,7 @@ public class Dragon extends Creature {
         double step = Math.min(0.6, to.length() * 0.1);
         if (to.length() > 0.2) {
             Vec3 move = to.normalize().scale(step);
-            this.setPos(getX() + move.x, getY() + move.y, getZ() + move.z);
+            glide(getX() + move.x, getY() + move.y, getZ() + move.z);
         }
         this.setXRot(0);
         turnTo(prey.position(), 10.0F);
@@ -354,7 +354,7 @@ public class Dragon extends Creature {
         double rise = Mth.clamp(to.y * 0.12, -speed, speed * 0.8);
         faceMotion(to.x, to.y, to.z, turn);
         double yaw = Math.toRadians(this.getYRot());
-        this.setPos(getX() - Math.sin(yaw) * speed, getY() + rise, getZ() + Math.cos(yaw) * speed);
+        glide(getX() - Math.sin(yaw) * speed, getY() + rise, getZ() + Math.cos(yaw) * speed);
     }
 
     private void breathe(ServerLevel level, LivingEntity prey) {

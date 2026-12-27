@@ -57,9 +57,11 @@ public final class Atmosphere {
         if (is(biome, Biomes.SNOWY_SLOPES, Biomes.JAGGED_PEAKS, Biomes.GROVE, Biomes.FROZEN_RIVER)) return Region.SNOW;
         if (is(biome, Biomes.PLAINS, Biomes.MEADOW, Biomes.SAVANNA, Biomes.FLOWER_FOREST)) return Region.PLAINS;
         if (is(biome, Biomes.CHERRY_GROVE)) return Region.CHERRY;
-        if (is(biome, Biomes.FOREST, Biomes.DARK_FOREST, Biomes.BIRCH_FOREST, Biomes.OLD_GROWTH_SPRUCE_TAIGA)) return Region.FOREST;
+        if (is(biome, Biomes.FOREST, Biomes.DARK_FOREST, Biomes.BIRCH_FOREST, Biomes.OLD_GROWTH_SPRUCE_TAIGA,
+                Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.TAIGA)) return Region.FOREST;
         if (is(biome, Biomes.SWAMP)) return Region.SWAMP;
-        if (is(biome, Biomes.OCEAN, Biomes.DEEP_OCEAN, Biomes.LUKEWARM_OCEAN, Biomes.RIVER, Biomes.BEACH)) return Region.WATER;
+        if (is(biome, Biomes.OCEAN, Biomes.DEEP_OCEAN, Biomes.LUKEWARM_OCEAN, Biomes.WARM_OCEAN,
+                Biomes.DEEP_COLD_OCEAN, Biomes.RIVER, Biomes.BEACH)) return Region.WATER;
         return Region.OTHER;
     }
 
@@ -100,7 +102,7 @@ public final class Atmosphere {
         mist = Mth.approach(mist, dawn && !underwater ? 1.0F : 0.0F, 1.0F / 200);
 
         Holder<Biome> here = level.getBiome(at);
-        boolean openSea = here.is(Biomes.DEEP_OCEAN) || here.is(Biomes.OCEAN);
+        boolean openSea = here.is(Biomes.DEEP_OCEAN) || here.is(Biomes.OCEAN) || here.is(Biomes.DEEP_COLD_OCEAN);
         float light = underwater && openSea ? Mth.clamp(1.0F - (float) (60.0 - eye.y) / 40.0F, 0.3F, 1.0F) : 1.0F;
         depthLight = Mth.approach(depthLight, light, 0.02F);
 
@@ -176,7 +178,8 @@ public final class Atmosphere {
     }
 
     private static void underwater(ClientLevel level, Vec3 eye, RandomSource random) {
-        boolean deep = level.getBiome(BlockPos.containing(eye)).is(Biomes.DEEP_OCEAN);
+        boolean deep = level.getBiome(BlockPos.containing(eye)).is(Biomes.DEEP_OCEAN)
+                || level.getBiome(BlockPos.containing(eye)).is(Biomes.DEEP_COLD_OCEAN);
         for (int i = 0; i < 6; i++) {
             Vec3 p = eye.add((random.nextDouble() - 0.5) * 20, (random.nextDouble() - 0.5) * 12,
                     (random.nextDouble() - 0.5) * 20);
