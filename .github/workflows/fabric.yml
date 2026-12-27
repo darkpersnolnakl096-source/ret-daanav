@@ -31,16 +31,30 @@ jobs:
             echo "summon retdaanav:$n 0 -55 0" >&3; sleep 1
           done
           sleep 45
+          # a whale in a walled tank must keep its whole body off the walls
+          echo 'forceload add 96 0 127 31' >&3
+          sleep 3
+          echo 'fill 99 -61 -1 120 -40 20 stone hollow' >&3
+          echo 'fill 100 -60 0 119 -41 19 water' >&3
+          echo 'summon retdaanav:whale 109 -52 9 {Tags:["tank"]}' >&3
+          for i in $(seq 12); do sleep 5; echo 'data get entity @e[tag=tank,limit=1] Pos' >&3; done
           for n in ret_daanav ajgar_dragon giddh leviathan shark whale octopus narangi_machhli lalten_machhli; do
             echo "data get entity @e[type=retdaanav:$n,limit=1] Pos" >&3; sleep 1
           done
           echo 'panch locate desert' >&3; sleep 1
-          echo 'panch locate deepsea' >&3; sleep 1
+          echo 'panch locate sea' >&3; sleep 1
           sleep 5
           echo 'stop' >&3
           wait
           grep -E 'Sabse paas|block door|Failed to load|Couldn.t parse|Done \(|Summoned|entity data|No entity|Exception' server.log | head -60
           grep -q 'has the following entity data' server.log
+          python3 - <<'CHECK'
+          import re
+          rows = [re.findall(r'(-?[\d.]+)d', l) for l in open('server.log') if 'entity data' in l]
+          tank = [(float(r[0]), float(r[2])) for r in rows if len(r) == 3 and 98 < float(r[0]) < 121 and -2 < float(r[2]) < 21]
+          print('whale samples', len(tank), 'x', sorted(a for a, b in tank), 'z', sorted(b for a, b in tank))
+          assert len(tank) >= 8 and all(102.5 < x < 117.5 and 2.5 < z < 17.5 for x, z in tank), 'whale went into the wall'
+          CHECK
           ! grep -qE 'ReportedException|Encountered an unexpected exception|This crash report' server.log
       - name: Publish release
         env:
