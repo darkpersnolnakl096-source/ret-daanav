@@ -51,6 +51,7 @@ final class PhotoTour {
             String[] v = lines.get(step).split(" ");
             if (mark == 0) {
                 c.player.connection.sendCommand("tp @s " + v[1] + " " + v[2] + " " + v[3] + " " + v[4] + " " + v[5]);
+                c.player.connection.sendCommand(v[0].startsWith("jal") ? "effect give @s minecraft:night_vision infinite 0 true" : "effect clear @s");
                 mark = now;
                 announced = false;
             } else if (!announced && now - mark > 60000) {

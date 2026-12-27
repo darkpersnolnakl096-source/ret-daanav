@@ -716,7 +716,7 @@ def road(path, rng, width=2, lamps=True, paved=False):
                     continue
                 done.add((px, pz)); ROAD.add((px, pz))
                 if get(px, ground(px, pz) + 1, pz) is None:
-                    put(px, ground(px, pz), pz, road_surface(px, pz, paved))
+                    put(px, ground(px, pz), pz, paved(px, pz) if callable(paved) else road_surface(px, pz, paved))
                     put(px, ground(px, pz) + 1, pz, 0)
         clear(x - width - 2, z - width - 2, x + width + 2, z + width + 2)
         if lamps and i % 28 == 14 and i + 1 < n:
@@ -1013,10 +1013,12 @@ def apply(G, ex):
             if dry_and_flat((x - 6, z - 6, x + 6, z + 6), 6):
                 watchtower(x, z, rng, BANNER); towers.append((x, z))
                 break
+    import kingdoms
+    more = kingdoms.build_all(cap)
     G["ents"] = list(detail.ENTS)
     print("people and animals", len(detail.ENTS), flush=True)
     G["over"] = {k: v for k, v in OVER.items()}
     G["be"] = dict(BE)
     G["clear"] = CLEAR
     print("blocks placed", sum(len(v) for v in OVER.values()), "towers", len(towers), flush=True)
-    return dict(lanes=LANES, capital=cap, villages=villages, towers=towers, reach=reach)
+    return dict(more=more, lanes=LANES, capital=cap, villages=villages, towers=towers, reach=reach)

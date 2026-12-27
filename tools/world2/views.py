@@ -1,5 +1,5 @@
 """Camera spots for the in-game photographs of the settlements."""
-import math
+import math, os
 
 def look(x, z, y, tx, ty, tz):
     yaw = math.degrees(math.atan2(-(tx - x), tz - z))
@@ -31,5 +31,9 @@ def settlement_views(H, sites, path):
         tx, tz = sites["towers"][0]
         add("watchtower", tx + 30, tz + 40, 24, tx, tz, 16)
         areas.append(f"{tx},{tz},250")
+    out += sites["more"]["views"]
+    areas += [f"{x},{z},{r}" for x, z, r in sites["more"]["areas"]]
+    if os.environ.get("ONLY_NEW"):
+        out = list(sites["more"]["views"])
     open(path, "w").write("\n".join(out) + "\n")
     return [tuple(int(v) for v in a.split(",")) for a in areas]
