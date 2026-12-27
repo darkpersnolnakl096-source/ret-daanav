@@ -157,7 +157,7 @@ def festoon(path, rng, every=22, half=4):
             px, pz = (x + a, z) if across_x else (x, z + a)
             put_free(px, top, pz, B.fence("dark_oak", ("east", "west") if across_x else ("north", "south")))
             if a % 2 == 0:
-                put_free(px, top - 1, pz, B.lantern(True) if a == 0 else B.S(["red", "yellow", "white"][rng.integers(3)] + "_wool"))
+                put_free(px, top - 1, pz, B.lantern(True))
 
 # ---------------------------------------------------------------- yards, pens, orchards
 def pen(x, z, animal, rng, boxes):

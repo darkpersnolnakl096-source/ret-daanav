@@ -100,9 +100,23 @@ def hamlet(cx, cz, rng, style, idx, houses=14, animals=("sheep", "chicken"), tre
     D.populate(near, rng, 12, (("cat", 2), ("chicken", 3)))
     return n
 
+def mountain_site(st=10):
+    """A shelf among high peaks: level enough to build on, with mountains standing over it."""
+    xs = np.arange(-2600, 900, st); zs = np.arange(-3900, -2500, st)
+    sl = np.ix_(zs + B.HALF, xs + B.HALF)
+    g = B.H[sl].astype(np.float32); wet = (g < B.W[sl]).astype(np.float32)
+    rough = ndimage.maximum_filter(g, 17) - ndimage.minimum_filter(g, 17)
+    share = ndimage.uniform_filter(wet, 17)
+    peaks = ndimage.maximum_filter(g, 71)
+    score = np.minimum(peaks - g, 110) - rough * 2.2 - share * 250
+    score[(wet > 0) | (g < 85) | (g > 165)] = -1e9
+    j, i = np.unravel_index(np.argmax(score), score.shape)
+    print("mountain site ground", g[j, i], "peaks", peaks[j, i], "rough", rough[j, i])
+    return int(xs[i]), int(zs[j])
+
 # ================================================================ Himgiri, the mountain kingdom
 def himgiri(rng):
-    cx, cz = pick(-800, -3900, 600, 150, 80, 175)
+    cx, cz = mountain_site()
     stone = [S("stone_bricks"), S("cobblestone"), S("andesite"), S("cobbled_deepslate")]
     style = dict(fill=[S("spruce_planks"), S("stripped_spruce_wood", axis="y"), S("spruce_planks"), S("calcite")],
                  post="spruce_log", base=stone, floor="spruce_planks", roofs=["slate", "spruce", "slate"])
@@ -149,7 +163,10 @@ def himgiri(rng):
     chest(fx, B.ground(fx, fz - 13) + 1, fz - 13, "stronghold_library")
     border(cx, cz, 330, rng, "blue")
     AREAS.append((cx, cz, 380))
-    view("himgiri_air", cx + 70, h(cx, cz) + 62, cz + 125, cx, h(cx, cz) + 4, cz)
+    # look from the lowest side so the peaks stand behind the town
+    a = min(np.linspace(0, 6.28, 16, endpoint=False), key=lambda a: max(h(int(cx + r * math.cos(a)), int(cz + r * math.sin(a))) for r in (60, 110, 160)))
+    ex, ez = int(cx + 140 * math.cos(a)), int(cz + 140 * math.sin(a))
+    view("himgiri_air", ex, max(h(cx, cz) + 55, h(ex, ez) + 30), ez, cx, h(cx, cz) + 14, cz)
     view("himgiri_lane", main[35][0], h(*main[35]) + 5, main[35][1], main[70][0], h(*main[70]) + 3, main[70][1])
     print("himgiri", (cx, cz), "houses", n, flush=True)
     return (cx, cz), (cx, cz + 100)

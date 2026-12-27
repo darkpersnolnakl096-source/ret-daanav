@@ -34,6 +34,6 @@ def settlement_views(H, sites, path):
     out += sites["more"]["views"]
     areas += [f"{x},{z},{r}" for x, z, r in sites["more"]["areas"]]
     if os.environ.get("ONLY_NEW"):
-        out = list(sites["more"]["views"])
+        out = [v for v in sites["more"]["views"] if v.startswith(os.environ.get("VIEW_PREFIX", ""))]
     open(path, "w").write("\n".join(out) + "\n")
     return [tuple(int(v) for v in a.split(",")) for a in areas]
