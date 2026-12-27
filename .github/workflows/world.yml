@@ -1,0 +1,34 @@
+name: World download
+on:
+  push:
+    branches: [terrain]
+    paths: ['tools/world2/RELEASE']
+permissions:
+  contents: write
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Build the whole world and zip it
+        run: |
+          pip install -q numpy scipy numba pillow
+          cd tools/world2
+          python3 terrain.py /tmp/w2
+          python3 export.py /tmp/w2
+          rm -rf "/tmp/Panch Pradesh II" && mv /tmp/w2/world "/tmp/Panch Pradesh II"
+          cp /tmp/w2/map.png "/tmp/Panch Pradesh II/map.png"
+          cd /tmp && zip -qr -9 Panch-Pradesh-II.zip "Panch Pradesh II"
+          du -sh "/tmp/Panch Pradesh II" /tmp/Panch-Pradesh-II.zip
+          # a release file may be at most 2 GB
+          [ $(stat -c %s Panch-Pradesh-II.zip) -lt 2000000000 ]
+      - name: Publish the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="world-$(tr -d ' \n' < tools/world2/RELEASE)"
+          gh release create "$tag" /tmp/Panch-Pradesh-II.zip /tmp/w2/map.png --target "$GITHUB_SHA" --latest=false \
+            --title "Panch Pradesh II (world, Java 1.21.11)" \
+            --notes "Unzip and put the 'Panch Pradesh II' folder in .minecraft/saves."

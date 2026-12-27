@@ -2,6 +2,7 @@ name: Terrain pictures
 on:
   push:
     branches: [terrain]
+    paths-ignore: ['tools/world2/RELEASE']
 permissions:
   contents: write
 jobs:
