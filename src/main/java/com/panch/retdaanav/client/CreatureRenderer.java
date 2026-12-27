@@ -15,12 +15,14 @@ import net.minecraft.world.phys.AABB;
 public class CreatureRenderer<T extends Mob> extends MobRenderer<T, CreatureState, CreatureModel> {
     private final Identifier texture;
     private final float size;
+    private final String name;
 
     public CreatureRenderer(EntityRendererProvider.Context context, String name, CreatureModel model,
                             float size, float shadow) {
         super(context, model, shadow);
         this.texture = Identifier.fromNamespaceAndPath(RetDaanavMod.MODID, "textures/entity/" + name + ".png");
         this.size = size;
+        this.name = name;
     }
 
     @Override
@@ -67,6 +69,12 @@ public class CreatureRenderer<T extends Mob> extends MobRenderer<T, CreatureStat
             b = a;
         }
         return a + Mth.wrapDegrees(b - a) * (at - i);
+    }
+
+    @Override
+    protected float getFlipDegrees() {
+        // the worm has its own death scene, so it must not roll onto its side
+        return "ret_daanav".equals(name) ? 0.0F : super.getFlipDegrees();
     }
 
     @Override

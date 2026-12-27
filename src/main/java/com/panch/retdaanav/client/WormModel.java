@@ -123,6 +123,34 @@ public class WormModel extends CreatureModel {
                 float shake = up * Math.max(0.0F, 1.0F - b / 200.0F) * (float) Math.sin(t * 2.4F + b * 0.05F);
                 return new Point(p.u() + 5.0F * shake, p.h() + 3.0F * shake, p.angle() + 0.06F * shake);
             }
+            case SandWorm.SLAM -> {
+                // up, hang, then down like a falling tree
+                float up = smooth(t / 20.0F);
+                float fall = smooth((t - (SandWorm.SLAM_HIT - 6.0F)) / 6.0F);
+                float rise = smooth((t - 46.0F) / 14.0F);
+                Point p = ground(b, (0.12F + 1.23F * up) * (1.0F - fall) + 0.12F * rise * fall);
+                float reach = Math.max(0.0F, 1.0F - b / 300.0F);
+                float thud = t > SandWorm.SLAM_HIT ? (float) Math.sin((t - SandWorm.SLAM_HIT) * 1.6F - b * 0.03F)
+                        * Math.max(0.0F, 1.0F - (t - SandWorm.SLAM_HIT) / 14.0F) : 0.0F;
+                return new Point(p.u() + 80.0F * fall * (1.0F - rise) * reach, p.h() + 9.0F * Math.abs(thud), p.angle());
+            }
+            case SandWorm.SPIT -> {
+                float up = smooth(t / 18.0F) * (1.0F - smooth((t - 44.0F) / 12.0F));
+                float pull = smooth((t - 6.0F) / 12.0F) * (1.0F - smooth((t - 20.0F) / 3.0F));
+                float blow = smooth((t - 20.0F) / 3.0F) * (1.0F - smooth((t - 40.0F) / 8.0F));
+                Point p = ground(b, 0.12F + 0.75F * up);
+                float reach = Math.max(0.0F, 1.0F - b / 240.0F);
+                float shake = blow * reach * (float) Math.sin(t * 3.1F + b * 0.08F);
+                return new Point(p.u() + (45.0F * blow - 45.0F * pull) * reach + 4.0F * shake, p.h() + 3.0F * shake,
+                        p.angle() - 0.2F * blow * reach + 0.3F * pull * reach);
+            }
+            case SandWorm.SUCK -> {
+                float in = smooth(t / 14.0F) * (1.0F - smooth((t - 70.0F) / 10.0F));
+                Point p = ground(b, 0.12F + 0.22F * in);
+                float reach = Math.max(0.0F, 1.0F - b / 260.0F);
+                float gulp = in * (float) Math.sin(t * 0.9F - b * 0.04F);
+                return new Point(p.u() + 30.0F * in * reach, p.h() + 7.0F * gulp * Math.min(1.0F, b / 90.0F), p.angle() - 0.12F * in * reach);
+            }
             default -> {
                 float down = state.previousPhase == SandWorm.ATTACK || state.previousPhase == SandWorm.ERUPT
                         ? 1.0F - smooth(t / 20.0F) : 0.0F;
@@ -136,6 +164,15 @@ public class WormModel extends CreatureModel {
         float b = restZ + middle;
         Point p = pose(state, b);
         // step from the middle of the piece back to its front, which is where its pivot is
+        // death: wild coiling, then the whole body slumps under the sand
+        float dying = state.deathTime;
+        if (dying > 0) {
+            float thrash = smooth(dying / 6.0F) * (1.0F - smooth((dying - 24.0F) / 18.0F));
+            float sink = smooth((dying - 30.0F - b * 0.04F) / 24.0F);
+            float wild = (float) Math.sin(dying * 0.55F - b * 0.025F);
+            part.x += 55.0F * thrash * (float) Math.cos(dying * 0.45F - b * 0.02F) * Math.min(1.0F, b / 60.0F + 0.4F);
+            p = new Point(p.u(), p.h() + 75.0F * thrash * Math.max(0.0F, wild) - 120.0F * sink, p.angle() + 0.35F * thrash * wild);
+        }
         float u = p.u() + middle * (float) Math.cos(p.angle());
         float h = p.h() + middle * (float) Math.sin(p.angle());
         float wave = state.ageInTicks * 0.12F - b * 0.022F;
@@ -159,6 +196,10 @@ public class WormModel extends CreatureModel {
         place(state, tail, START + SEGMENTS * SPACING, 12.0F);
         float speed = state.phase == SandWorm.ATTACK ? 0.25F : state.phase == SandWorm.ERUPT ? 0.15F : 0.07F;
         float open = 0.5F - 0.5F * (float) Math.cos(state.ageInTicks * speed * (float) Math.PI);
+        if (state.phase == SandWorm.SUCK) open = 1.7F + 0.15F * (float) Math.sin(state.ageInTicks * 1.3F);
+        if (state.phase == SandWorm.SPIT) open = 0.2F + 1.5F * smooth((state.phaseTime - 18.0F) / 4.0F);
+        if (state.phase == SandWorm.SLAM) open = 1.5F * smooth(state.phaseTime / 16.0F) * (1.0F - smooth((state.phaseTime - 30.0F) / 3.0F));
+        if (state.deathTime > 0) open = 1.6F * (1.0F - smooth((state.deathTime - 35.0F) / 20.0F));
         if (state.phase == SandWorm.DIVE) open = 1.0F - smooth(state.phaseTime / 20.0F) * 0.7F;
         if (state.phase == SandWorm.ROAR) open = 1.6F * smooth((state.phaseTime - 6.0F) / 8.0F);
         for (int jaw : jaws) {
