@@ -18,6 +18,13 @@ public class Whale extends Swimmer {
     }
 
     @Override
+    protected void clientTick() {
+        if (this.tickCount % 6 == 0) {
+            mote(net.minecraft.core.particles.ParticleTypes.GLOW, 12.0, 5.0, 0.02);
+        }
+    }
+
+    @Override
     protected void behave(ServerLevel level, LivingEntity prey) {
         if (this.blow > 0) {
             // lying at the surface, blowing
@@ -60,7 +67,7 @@ public class Whale extends Swimmer {
         wander(level, spec.speed());
         loopAnim((this.tickCount / 200) % 3 == 0 ? "rest" : "swim");
         if (this.busy <= 0 && this.random.nextInt(700) == 0) {
-            playAnim("sing", 120);
+            playAnim("sing", 62);
             this.playSound(SoundEvents.ELDER_GUARDIAN_AMBIENT, 6.0F, 0.5F);
             this.playSound(SoundEvents.DOLPHIN_AMBIENT_WATER, 6.0F, 0.4F);
         }

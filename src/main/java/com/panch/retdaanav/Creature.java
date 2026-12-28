@@ -101,11 +101,28 @@ public abstract class Creature extends Mob {
                 java.util.Arrays.fill(this.yawTrail, this.getYRot());
             }
             this.yawTrail[this.tickCount & 255] = this.getYRot();
+            clientTick();
         } else {
             if (this.busy > 0) {
                 this.busy--;
             }
         }
+    }
+
+    /** Client side, once a tick: each creature's own aura. */
+    protected void clientTick() {
+    }
+
+    /** A mote of aura somewhere in a box around the body (client side). */
+    protected void mote(net.minecraft.core.particles.ParticleOptions what, double wide, double tall, double rise) {
+        this.level().addParticle(what,
+                this.getX() + (this.random.nextDouble() - 0.5) * wide,
+                this.getY() + this.random.nextDouble() * tall,
+                this.getZ() + (this.random.nextDouble() - 0.5) * wide, 0, rise, 0);
+    }
+
+    protected static net.minecraft.core.particles.DustParticleOptions dust(int rgb, float size) {
+        return new net.minecraft.core.particles.DustParticleOptions(rgb, size);
     }
 
     public void setHome(Vec3 home) {

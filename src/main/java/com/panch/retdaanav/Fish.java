@@ -18,6 +18,15 @@ public class Fish extends Swimmer {
         super(type, level, spec);
     }
 
+    @Override
+    protected void clientTick() {
+        if (this.tickCount % 4 == 0) {
+            int kind = Math.max(0, RetDaanavMod.FISH.indexOf(this.getType()));
+            int[] glow = {0xFFBE3C, 0x5ADCFA, 0xF064C8, 0xFFBE3C, 0xD7FF78};
+            mote(dust(glow[kind], 0.5F), 0.6, 0.6, 0.0);
+        }
+    }
+
     private boolean puffs() {
         return this.getType() == RetDaanavMod.FISH.get(3);
     }

@@ -40,6 +40,13 @@ public class Vulture extends Creature {
     }
 
     @Override
+    protected void clientTick() {
+        if (this.tickCount % 3 == 0) {
+            mote(dust(0x8FD03C, 1.0F), 3.0, 1.6, 0.02);
+        }
+    }
+
+    @Override
     public boolean shouldBeSaved() {
         return !this.summoned && super.shouldBeSaved();
     }

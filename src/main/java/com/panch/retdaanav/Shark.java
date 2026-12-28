@@ -16,6 +16,13 @@ public class Shark extends Swimmer {
     }
 
     @Override
+    protected void clientTick() {
+        if (attacking() && this.tickCount % 2 == 0) {
+            mote(dust(0xC8141E, 1.4F), 4.0, 2.0, 0.01);
+        }
+    }
+
+    @Override
     protected void behave(ServerLevel level, LivingEntity prey) {
         setAttacking(prey != null);
         if (prey == null) {
@@ -42,7 +49,7 @@ public class Shark extends Swimmer {
             loopAnim("charge");
             chase(level, prey.position(), spec.speed() * 2.4);
             if (tryBite(level, prey)) {
-                playAnim("bite", 24);
+                playAnim("bite", 32);
                 this.charging = false;
                 this.time = 0;
             } else if (this.time > 60) {

@@ -16,3 +16,14 @@ processResources {
 }
 tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
 tasks.matching { it.name == 'runServer' }.configureEach { standardInput = System.in }
+
+// a client that opens a world and takes pictures of the creatures (CI only)
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'retdaanav-shots'
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}

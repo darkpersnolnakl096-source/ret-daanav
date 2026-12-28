@@ -20,6 +20,13 @@ public class Octopus extends Swimmer {
     }
 
     @Override
+    protected void clientTick() {
+        if (this.tickCount % 4 == 0) {
+            mote(dust(0x5A1E8C, 1.3F), 5.0, 3.0, 0.01);
+        }
+    }
+
+    @Override
     protected void behave(ServerLevel level, LivingEntity prey) {
         setAttacking(prey != null);
         if (prey == null) {
@@ -38,7 +45,7 @@ public class Octopus extends Swimmer {
         if (!this.fighting) {
             this.fighting = true;
             this.angry = 0;
-            playAnim("flare", 40);
+            playAnim("flare", 58);
             ink(level, prey);
         }
         this.angry++;

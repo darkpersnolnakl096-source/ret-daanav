@@ -28,6 +28,7 @@ public class RetDaanavMod implements ModInitializer {
     public static EntityType<SandWorm> SAND_WORM;
     public static EntityType<Dragon> DRAGON;
     public static EntityType<Vulture> GIDDH;
+    public static EntityType<HollowKing> HOLLOW_KING;
     public static EntityType<Leviathan> LEVIATHAN;
     public static EntityType<Shark> SHARK;
     public static EntityType<Whale> WHALE;
@@ -71,6 +72,12 @@ public class RetDaanavMod implements ModInitializer {
                 .<Vulture>of((type, level) -> new Vulture(type, level, vulture), MobCategory.AMBIENT)
                 .sized(1.6F, 1.6F).clientTrackingRange(12).updateInterval(1));
         FabricDefaultAttributeRegistry.register(GIDDH, Creature.attributes(vulture));
+
+        Spec king = new Spec(1000, 24, 0.5, Spec.Temper.HUNTS, 64, 10, true);
+        HOLLOW_KING = register("hollow_king", EntityType.Builder
+                .<HollowKing>of((type, level) -> new HollowKing(type, level, king), MobCategory.MONSTER)
+                .sized(4.5F, 10.0F).clientTrackingRange(16).updateInterval(1).fireImmune());
+        FabricDefaultAttributeRegistry.register(HOLLOW_KING, Creature.attributes(king));
 
         LEVIATHAN = swimmer("leviathan", 10.0F, 8.0F, MobCategory.MONSTER,
                 new Spec(900, 22, 0.3, Spec.Temper.HUNTS, 70, 16, true), Leviathan::new);

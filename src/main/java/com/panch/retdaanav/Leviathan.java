@@ -23,7 +23,7 @@ import java.util.List;
  * a lunge, a lash of the tail, a whirlpool or a leap out of the sea. It eats whatever else swims there.
  */
 public class Leviathan extends Swimmer {
-    private enum State { RULE, WARN, STALK, LUNGE, SWEEP, VORTEX, SOUND, FEAST }
+    private enum State { RULE, WARN, STALK, LUNGE, SWEEP, VORTEX, SOUND, BEAM, FEAST }
 
     /** How far the jaws are in front of the body's centre. */
     private static final double HEAD = 9.0;
@@ -33,6 +33,12 @@ public class Leviathan extends Swimmer {
     private int time, hunger = 200, move;
     private Entity food;
     private boolean bit;
+    /** Centre of the coil or the maelstrom. */
+    private Vec3 eye;
+
+    // client side: where the head has been, newest first; the whole body follows it
+    public final java.util.ArrayDeque<Vec3> trail = new java.util.ArrayDeque<>();
+    public float swimPhase, swimPhaseOld, swimWave = 26.0F, swimWaveOld = 26.0F;
 
     public Leviathan(EntityType<? extends Swimmer> type, Level level, Spec spec) {
         super(type, level, spec);
@@ -61,8 +67,24 @@ public class Leviathan extends Swimmer {
         switch (this.state) {
             case RULE -> rule(level, prey);
             case WARN -> {
-                turnTo(prey.position(), 3.0F);
-                if (this.time == 16) {
+                // coil round on itself first, then rear up and roar at the intruder
+                if (this.time < 34) {
+                    if (this.time == 1) {
+                        this.eye = this.position();
+                    }
+                    float yaw = getYRot() + 11.0F;
+                    setYRot(yaw);
+                    this.yBodyRot = yaw;
+                    this.yHeadRot = yaw;
+                    double r = Math.toRadians(yaw), nx = getX() - Math.sin(r) * 1.3, nz = getZ() + Math.cos(r) * 1.3;
+                    double ny = getY() + 0.12;
+                    if (water(level, nx, ny + 0.2, nz)) {
+                        setPos(nx, ny, nz);
+                    }
+                } else {
+                    turnTo(prey.position(), 9.0F);
+                }
+                if (this.time == 34) {
                     this.playSound(SoundEvents.WARDEN_ROAR, 12.0F, 0.5F);
                     this.playSound(SoundEvents.ELDER_GUARDIAN_CURSE, 8.0F, 0.6F);
                     dread(level, 120);
@@ -121,13 +143,30 @@ public class Leviathan extends Swimmer {
                 }
             }
             case VORTEX -> {
+                // ring the prey, tighter and higher every turn, until the water itself spins
                 loopAnim("vortex");
-                turnTo(prey.position(), 5.0F);
+                if (this.time == 1) {
+                    this.eye = prey.position();
+                }
+                double radius = Math.max(16.0, 32.0 - this.time * 0.11);
+                double at = Math.atan2(getZ() - this.eye.z, getX() - this.eye.x) + 0.5;
+                swim(level, new Vec3(this.eye.x + Math.cos(at) * radius, this.eye.y - 8 + this.time * 0.07,
+                        this.eye.z + Math.sin(at) * radius), 1.0, 14.0F);
                 whirl(level);
                 if (this.time % 25 == 1) {
                     this.playSound(SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE, 8.0F, 0.5F);
                 }
-                if (this.time > 120) {
+                if (this.time > 130) {
+                    change(State.STALK);
+                }
+            }
+            case BEAM -> {
+                loopAnim("beam");
+                turnTo(prey.position(), this.time < 29 ? 8.0F : 2.5F);
+                Vec3 to = prey.position().subtract(this.position());
+                this.setXRot((float) Math.max(-30, Math.min(30, -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z))))));
+                beam(level, prey);
+                if (this.time > 66) {
                     change(State.STALK);
                 }
             }
@@ -196,11 +235,17 @@ public class Leviathan extends Swimmer {
     private void choose(ServerLevel level, LivingEntity prey) {
         boolean onTop = prey.getVehicle() instanceof AbstractBoat || !water(level, prey.getX(), prey.getY() + 6, prey.getZ());
         // never the same move twice in a row, and boats get the leap
-        this.move = (this.move + 1 + this.random.nextInt(2)) % 4;
+        this.move = (this.move + 1 + this.random.nextInt(4)) % 5;
         if (onTop && this.random.nextInt(2) == 0) {
             this.move = 3;
         }
-        change(this.move == 0 ? State.LUNGE : this.move == 1 ? State.SWEEP : this.move == 2 ? State.VORTEX : State.SOUND);
+        change(switch (this.move) {
+            case 0 -> State.LUNGE;
+            case 1 -> State.SWEEP;
+            case 2 -> State.VORTEX;
+            case 3 -> State.SOUND;
+            default -> State.BEAM;
+        });
     }
 
     private boolean near(Entity e, double range) {
@@ -209,25 +254,113 @@ public class Leviathan extends Swimmer {
     }
 
     private void whirl(ServerLevel level) {
-        Vec3 mouth = ahead(HEAD).add(0, 2, 0);
-        for (Entity e : level.getEntities(this, this.getBoundingBox().inflate(32),
+        Vec3 centre = this.eye;
+        for (Entity e : level.getEntities(this, this.getBoundingBox().inflate(48),
                 e -> (e instanceof LivingEntity || e instanceof AbstractBoat) && fair(e) && e.isInWater())) {
-            Vec3 pull = mouth.subtract(e.position());
+            Vec3 pull = centre.subtract(e.position());
             double far = pull.length();
-            if (far < 36 && far > 1) {
+            if (far < 34 && far > 1) {
                 Vec3 in = pull.normalize();
-                e.push(in.x * 0.11 - in.z * 0.07, in.y * 0.09, in.z * 0.11 + in.x * 0.07);
+                e.push(in.x * 0.09 - in.z * 0.1, in.y * 0.07, in.z * 0.09 + in.x * 0.1);
                 e.hurtMarked = true;
             }
-            if (far < 7 && this.time % 20 == 0 && e instanceof LivingEntity living) {
+            if (far < 8 && this.time % 20 == 0 && e instanceof LivingEntity living) {
                 strike(level, living, (float) spec.damage() * 0.5F, 0.4, 0.1);
             }
         }
-        // a spiral of bubbles leading into the jaws
-        for (int i = 0; i < 48; i++) {
-            double r = 2 + i * 0.5, a = i * 0.55 - this.time * 0.35;
-            level.sendParticles(i % 3 == 0 ? ParticleTypes.BUBBLE_COLUMN_UP : ParticleTypes.BUBBLE,
-                    mouth.x + Math.cos(a) * r, mouth.y + Math.sin(a * 0.5) * 2, mouth.z + Math.sin(a) * r, 2, 0.2, 0.2, 0.2, 0.02);
+        // two arms of foam and light spiralling down the funnel
+        for (int i = 0; i < 40; i++) {
+            double r = 2 + i * 0.55, a = i * 0.32 - this.time * 0.3 + (i % 2) * Math.PI;
+            level.sendParticles(i % 5 == 0 ? ParticleTypes.END_ROD : ParticleTypes.BUBBLE,
+                    centre.x + Math.cos(a) * r, centre.y - 8 + r * 0.6, centre.z + Math.sin(a) * r, 2, 0.3, 0.3, 0.3, 0.01);
+        }
+    }
+
+    /** Gather light at the jaws, then drag a beam of storm across the prey. */
+    private void beam(ServerLevel level, LivingEntity prey) {
+        Vec3 mouth = ahead(HEAD).add(0, 4, 0);
+        if (this.time < 29) {
+            if (this.time == 1) {
+                this.playSound(SoundEvents.WARDEN_SONIC_CHARGE, 10.0F, 0.6F);
+            }
+            double r = 7.0 * (1 - this.time / 36.0);
+            for (int i = 0; i < 24; i++) {
+                Vec3 p = mouth.add(random.nextGaussian() * r * 0.4, random.nextGaussian() * r * 0.4, random.nextGaussian() * r * 0.4);
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 1, 0, 0, 0, 0.01);
+            }
+            level.sendParticles(ParticleTypes.END_ROD, mouth.x, mouth.y, mouth.z, 2 + this.time / 4, 0.3, 0.3, 0.3, 0.02);
+            return;
+        }
+        if (this.time > 59) {
+            return;
+        }
+        if (this.time == 29) {
+            this.playSound(SoundEvents.WARDEN_SONIC_BOOM, 14.0F, 0.6F);
+        }
+        Vec3 aim = prey.position().add(0, 1, 0).subtract(mouth).normalize();
+        double swing = Math.sin((this.time - 29) / 20.0 * 2.4) * 0.3;
+        Vec3 dir = new Vec3(aim.x * Math.cos(swing) - aim.z * Math.sin(swing), aim.y,
+                aim.x * Math.sin(swing) + aim.z * Math.cos(swing)).normalize();
+        java.util.Set<Integer> hit = new java.util.HashSet<>();
+        for (double d = 1; d < 48; d += 1.0) {
+            Vec3 p = mouth.add(dir.scale(d));
+            level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 2, 0.25, 0.25, 0.25, 0.01);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 3, 0.7, 0.7, 0.7, 0.1);
+            if (this.time % 6 == 0) {
+                for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class,
+                        new net.minecraft.world.phys.AABB(p, p).inflate(1.6), e -> e != this && fair(e))) {
+                    if (hit.add(e.getId())) {
+                        strike(level, e, (float) spec.damage() * 0.45F, 0.6, 0.2);
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void clientTick() {
+        double yaw = Math.toRadians(getYRot());
+        Vec3 head = position().add(-Math.sin(yaw) * 2.0, 4.0, Math.cos(yaw) * 2.0);
+        Vec3 last = this.trail.peekFirst();
+        if (last == null || last.distanceToSqr(head) > 400) {
+            this.trail.clear();
+            for (int i = 0; i < 240; i++) {
+                this.trail.addLast(head.add(Math.sin(yaw) * i * 0.6, 0, -Math.cos(yaw) * i * 0.6));
+            }
+        } else if (last.distanceToSqr(head) > 0.16) {
+            this.trail.addFirst(head);
+            while (this.trail.size() > 320) {
+                this.trail.removeLast();
+            }
+        }
+        // the swimming wave runs at its own speed for every move, without jumping when the move changes
+        float wave = 26.0F, rate = 4.2F;
+        switch (this.anim) {
+            case "prowl" -> { wave = 22.0F; rate = 3.0F; }
+            case "lunge" -> { wave = 30.0F; rate = 11.0F; }
+            case "chomp" -> { wave = 20.0F; rate = 9.0F; }
+            case "roar" -> { wave = 12.0F; rate = 4.0F; }
+            case "beam" -> { wave = 14.0F; rate = 8.0F; }
+            case "vortex" -> { wave = 10.0F; rate = 9.0F; }
+            case "breach" -> { wave = 14.0F; rate = 7.0F; }
+            case "sweep" -> { wave = 34.0F; rate = 10.0F; }
+            default -> { }
+        }
+        this.swimPhaseOld = this.swimPhase;
+        this.swimWaveOld = this.swimWave;
+        this.swimPhase += rate / 20.0F;
+        this.swimWave += (wave - this.swimWave) * 0.15F;
+
+        // aura: motes of light and crackling sparks all along the body
+        int i = 0, pick = this.random.nextInt(20);
+        for (Vec3 p : this.trail) {
+            if (i++ % 16 == pick % 16 && i < 200) {
+                level().addParticle(this.random.nextBoolean() ? ParticleTypes.ELECTRIC_SPARK : dust(0x50FAEB, 2.0F),
+                        p.x + random.nextGaussian() * 2, p.y + random.nextGaussian() * 2, p.z + random.nextGaussian() * 2, 0, 0.05, 0);
+                if (isInWater()) {
+                    level().addParticle(ParticleTypes.BUBBLE_COLUMN_UP, p.x + random.nextGaussian() * 2, p.y, p.z + random.nextGaussian() * 2, 0, 0.2, 0);
+                }
+            }
         }
     }
 

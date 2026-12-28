@@ -1,0 +1,145 @@
+package com.panch.shots;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
+
+/**
+ * Plays the mod in a real client and photographs the creatures, so that broken models or a crash in the
+ * renderer show up before anyone else meets them. It opens the flat world the server test leaves behind.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class Shots implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        String world = System.getenv("SHOTS_WORLD");
+        if (world == null) {
+            return;
+        }
+        context.runOnClient(client -> {
+            copy(Path.of(world), client.gameDirectory.toPath().resolve("saves/Shots"));
+            client.options.renderDistance().set(8);
+            client.createWorldOpenFlows().openWorld("Shots", () -> System.out.println("PROBE open failed"));
+        });
+        for (int i = 0; i < 600; i++) {
+            context.waitTicks(20);
+            if (context.computeOnClient(c -> c.level != null && c.player != null && c.screen == null)) {
+                break;
+            }
+            context.tryClickScreenButton("gui.proceed");
+            context.tryClickScreenButton("selectWorld.backupJoinSkipButton");
+            sleep(500);
+        }
+        context.runOnClient(client -> client.options.hideGui = true);
+        run(context, "gamemode spectator @p");
+        run(context, "time set 6000");
+        run(context, "weather clear");
+        run(context, "effect give @p minecraft:night_vision infinite 0 true");
+        run(context, "forceload add -64 -64 63 63");
+        run(context, "kill @e[type=!player]");
+
+        // ---- the Hollow King
+        look(context, 0, -45, 24, 0, -53, 0);
+        run(context, "summon retdaanav:hollow_king 0 -58 0 {Tags:[\"k\"]}");
+        shots(context, "king_idle", 2, 25);
+        dummy(context, 14, -60, 10);
+        run(context, "damage @e[tag=k,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
+        look(context, -14, -40, 34, 4, -54, 2);
+        shots(context, "king_fight", 12, 14);
+        run(context, "kill @e[type=!player]");
+        sleep(3000);
+
+        // ---- the dragon
+        look(context, 30, -40, 34, 0, -54, 0);
+        run(context, "summon retdaanav:ajgar_dragon 0 -59 0 {Tags:[\"d\"]}");
+        shots(context, "dragon_rest", 2, 25);
+        dummy(context, 14, -60, 10);
+        run(context, "damage @e[tag=d,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
+        for (int i = 0; i < 14; i++) {
+            run(context, "execute at @e[tag=d,limit=1] run tp @p ~28 ~12 ~30 facing entity @e[tag=d,limit=1]");
+            shots(context, "dragon_fight" + i, 1, 18);
+        }
+        run(context, "kill @e[type=!player]");
+        sleep(3000);
+
+        // ---- the small ones
+        look(context, 0, -52, 16, 0, -56, 0);
+        run(context, "summon retdaanav:giddh -6 -55 0 {NoAI:1b}");
+        run(context, "summon retdaanav:shark -1 -56 0 {NoAI:1b}");
+        run(context, "summon retdaanav:octopus 5 -56 0 {NoAI:1b}");
+        run(context, "summon retdaanav:lalten_machhli 1 -55 6 {NoAI:1b}");
+        shots(context, "small", 2, 20);
+        run(context, "kill @e[type=!player]");
+
+        // ---- the leviathan, in a tank big enough to swim in
+        for (int y = -60; y < -36; y += 2) {
+            for (int x = -60; x < 60; x += 30) {
+                run(context, "fill " + x + " " + y + " -60 " + (x + 29) + " " + (y + 1) + " -1 water");
+                run(context, "fill " + x + " " + y + " 0 " + (x + 29) + " " + (y + 1) + " 59 water");
+            }
+        }
+        look(context, 0, -18, 50, 0, -52, 0);
+        run(context, "summon retdaanav:leviathan 0 -52 0 {Tags:[\"l\"]}");
+        shots(context, "levi_swim", 4, 60);
+        dummy(context, 20, -52, 10);
+        run(context, "damage @e[tag=l,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
+        for (int i = 0; i < 14; i++) {
+            run(context, "execute at @e[tag=l,limit=1] run tp @p ~10 -22 ~40 facing entity @e[tag=l,limit=1]");
+            shots(context, "levi_fight" + i, 1, 30);
+        }
+        System.out.println("PROBE done");
+    }
+
+    private static void dummy(ClientGameTestContext context, int x, int y, int z) {
+        run(context, "summon iron_golem " + x + " " + y + " " + z + " {PersistenceRequired:1b,Tags:[\"dummy\"]}");
+        run(context, "effect give @e[tag=dummy] minecraft:resistance infinite 4 true");
+    }
+
+    private static void look(ClientGameTestContext context, int x, int y, int z, int tx, int ty, int tz) {
+        run(context, "tp @p " + x + " " + y + " " + z + " facing " + tx + " " + ty + " " + tz);
+        context.waitTicks(40);
+    }
+
+    private static void shots(ClientGameTestContext context, String name, int count, int apart) {
+        for (int i = 0; i < count; i++) {
+            context.waitTicks(apart);
+            context.takeScreenshot(count > 1 ? name + i : name);
+        }
+    }
+
+    private static void run(ClientGameTestContext context, String command) {
+        context.runOnClient(client -> {
+            var server = client.getSingleplayerServer();
+            server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
+        });
+        context.waitTicks(2);
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static void copy(Path from, Path to) {
+        try (Stream<Path> files = Files.walk(from)) {
+            for (Path file : files.toList()) {
+                Path target = to.resolve(from.relativize(file).toString());
+                if (Files.isDirectory(file)) {
+                    Files.createDirectories(target);
+                } else if (!file.getFileName().toString().equals("session.lock")) {
+                    Files.copy(file, target);
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

@@ -3,14 +3,22 @@ package com.panch.retdaanav.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.panch.retdaanav.Creature;
+import com.panch.retdaanav.Leviathan;
 import com.panch.retdaanav.RetDaanavMod;
 import com.panch.retdaanav.SandWorm;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.layers.EyesLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class CreatureRenderer<T extends Mob> extends MobRenderer<T, CreatureState, CreatureModel> {
     private final Identifier texture;
@@ -23,6 +31,15 @@ public class CreatureRenderer<T extends Mob> extends MobRenderer<T, CreatureStat
         this.texture = Identifier.fromNamespaceAndPath(RetDaanavMod.MODID, "textures/entity/" + name + ".png");
         this.size = size;
         this.name = name;
+        Identifier glow = Identifier.fromNamespaceAndPath(RetDaanavMod.MODID, "textures/entity/" + name + "_glow.png");
+        if (CreatureRenderer.class.getResource("/assets/retdaanav/textures/entity/" + name + "_glow.png") != null) {
+            addLayer(new EyesLayer<CreatureState, CreatureModel>(this) {
+                @Override
+                public RenderType renderType() {
+                    return RenderTypes.eyes(glow);
+                }
+            });
+        }
     }
 
     @Override
@@ -53,11 +70,84 @@ public class CreatureRenderer<T extends Mob> extends MobRenderer<T, CreatureStat
                 ahead = here;
             }
         }
+        if (entity instanceof Leviathan serpent) {
+            state.pitch = 0.0F; // every joint tilts along the path by itself
+            state.swimPhase = Mth.lerp(partialTick, serpent.swimPhaseOld, serpent.swimPhase);
+            state.swimWave = Mth.lerp(partialTick, serpent.swimWaveOld, serpent.swimWave);
+            state.path = follow(serpent, state, partialTick);
+        }
         if (entity instanceof SandWorm worm) {
             state.phase = worm.phase();
             state.previousPhase = worm.previousPhase;
             state.phaseTime = worm.phaseTicks + partialTick;
         }
+    }
+
+    /** Lay the body joints along the path the head has swum, in the model's own coordinates. */
+    private float[] follow(Leviathan serpent, CreatureState state, float partialTick) {
+        Vec3 base = serpent.getPosition(partialTick);
+        double yaw = Math.toRadians(state.bodyRot);
+        Vec3 head = base.add(-Math.sin(yaw) * 2.0, 4.0, Math.cos(yaw) * 2.0);
+        List<Vec3> way = new ArrayList<>(serpent.trail.size() + 1);
+        way.add(head);
+        for (Vec3 p : serpent.trail) {
+            if (p.distanceToSqr(head) > 0.04) {
+                way.add(p);
+            }
+        }
+        if (way.size() < 2) {
+            way.add(head.add(Math.sin(yaw), 0, -Math.cos(yaw)));
+        }
+        double[] length = new double[way.size()];
+        for (int i = 1; i < way.size(); i++) {
+            length[i] = length[i - 1] + way.get(i).distanceTo(way.get(i - 1));
+        }
+        float[] out = new float[LeviathanModel.DIST.length * 9];
+        double turn = Math.toRadians(180.0 - state.bodyRot), cos = Math.cos(turn), sin = Math.sin(turn);
+        for (int joint = 0; joint < LeviathanModel.DIST.length; joint++) {
+            float d = LeviathanModel.DIST[joint];
+            float[] at = {d, d + 9.0F, d - 9.0F};
+            for (int k = 0; k < 3; k++) {
+                Vec3 p = along(way, length, at[k] * size / 16.0);
+                // sideways swimming wave, stronger towards the tail
+                Vec3 fwd = along(way, length, (at[k] - 8.0) * size / 16.0).subtract(along(way, length, (at[k] + 8.0) * size / 16.0));
+                Vec3 side = new Vec3(fwd.z, 0, -fwd.x);
+                side = side.lengthSqr() < 1.0E-6 ? Vec3.ZERO : side.normalize();
+                double amp = state.swimWave * (0.12 + 0.88 * Math.min(1.0, Math.max(0.0, at[k]) / 380.0)) * size / 16.0;
+                p = p.add(side.scale(amp * Math.sin(at[k] * 0.019 - state.swimPhase)));
+                Vec3 w = p.subtract(base);
+                double x = w.x * cos - w.z * sin, z = w.x * sin + w.z * cos;
+                int o = joint * 9 + k * 3;
+                out[o] = (float) (-x / size * 16.0);
+                out[o + 1] = (float) ((-w.y / size + 1.501) * 16.0);
+                out[o + 2] = (float) (z / size * 16.0);
+            }
+        }
+        return out;
+    }
+
+    /** The point so many blocks behind the head; ahead of it (negative) carries on straight. */
+    private static Vec3 along(List<Vec3> way, double[] length, double s) {
+        int n = way.size();
+        if (s <= 0) {
+            Vec3 on = way.get(0).subtract(way.get(Math.min(n - 1, 6))).normalize();
+            return way.get(0).add(on.scale(-s));
+        }
+        if (s >= length[n - 1]) {
+            Vec3 on = way.get(n - 1).subtract(way.get(Math.max(0, n - 7))).normalize();
+            return way.get(n - 1).add(on.scale(s - length[n - 1]));
+        }
+        int lo = 0, hi = n - 1;
+        while (hi - lo > 1) {
+            int mid = (lo + hi) >>> 1;
+            if (length[mid] <= s) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        double t = (s - length[lo]) / Math.max(1.0E-6, length[hi] - length[lo]);
+        return way.get(lo).lerp(way.get(hi), t);
     }
 
     /** Which way the creature faced at some moment in the recent past. */

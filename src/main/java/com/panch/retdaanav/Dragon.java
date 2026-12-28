@@ -20,12 +20,13 @@ import java.util.List;
  * someone comes, and fights with dives, fire, wing storms and its own flock of vultures.
  */
 public class Dragon extends Creature {
-    public enum State { RETURN, LAND, PERCH, SLEEP, WAKE, TAKEOFF, RISE, DISPLAY, PATROL, DIVE, BREATHE, GUST, COMMAND }
+    public enum State { RETURN, LAND, PERCH, SLEEP, WAKE, TAKEOFF, RISE, DISPLAY, PATROL, DIVE, BREATHE, GUST, COMMAND, METEOR, SMASH }
 
     private State state = State.RETURN;
     private int time, idle = 120, stay = 1500, move;
     private double angle;
     private boolean warned, angry, struck;
+    private Vec3 mark;
 
     public Dragon(EntityType<? extends Dragon> type, Level level, Spec spec) {
         super(type, level, spec);
@@ -178,7 +179,7 @@ public class Dragon extends Creature {
                     turnTo(prey.position(), 8.0F);
                 }
                 this.setPos(getX(), getY() + 0.12 * Math.cos(this.time * 0.1), getZ());
-                if (this.time == 18) {
+                if (this.time == 19) {
                     roar(SoundEvents.ENDER_DRAGON_GROWL, 16.0F, 0.5F);
                     roar(SoundEvents.LIGHTNING_BOLT_THUNDER, 8.0F, 0.7F);
                     for (int i = 0; i < 72; i++) {
@@ -223,13 +224,13 @@ public class Dragon extends Creature {
                 }
             }
             case BREATHE -> {
-                if (prey == null || this.time > 110) {
+                if (prey == null || this.time > 68) {
                     change(State.PATROL);
                     break;
                 }
                 loopAnim("breathe");
                 hover(prey, 18, 9);
-                if (this.time > 30 && this.distanceTo(prey) < 30) {
+                if (this.time > 20 && this.time < 56 && this.distanceTo(prey) < 30) {
                     breathe(level, prey);
                 }
             }
@@ -246,19 +247,122 @@ public class Dragon extends Creature {
             }
             case COMMAND -> {
                 if (this.time == 1) {
-                    playAnim("roar", 48);
+                    playAnim("roar", 60);
                 }
                 if (prey != null) {
                     turnTo(prey.position(), 8.0F);
                 }
                 this.setPos(getX(), getY() + 0.1 * Math.cos(this.time * 0.2), getZ());
-                if (this.time == 14 && prey != null) {
+                if (this.time == 20 && prey != null) {
                     command(level, prey);
                 }
-                if (this.time > 48) {
+                if (this.time > 60) {
                     change(State.PATROL);
                 }
             }
+            case METEOR -> meteor(level, prey);
+            case SMASH -> smash(level, prey);
+        }
+    }
+
+    /** Climb high, hang a moment, then come down on the spot like a falling star. */
+    private void meteor(ServerLevel level, LivingEntity prey) {
+        if (this.time == 1) {
+            if (prey == null) {
+                change(State.PATROL);
+                return;
+            }
+            playAnim("meteor", 66);
+            this.mark = prey.position();
+            roar(SoundEvents.ENDER_DRAGON_GROWL, 10.0F, 0.7F);
+        }
+        this.setXRot(0);
+        if (this.time <= 25) {
+            if (prey != null) {
+                this.mark = prey.position();
+                turnTo(this.mark, 12.0F);
+            }
+            Vec3 to = this.mark.add(0, 26, 0).subtract(this.position());
+            glide(getX() + to.x * 0.1, getY() + to.y * 0.13, getZ() + to.z * 0.1);
+        } else if (this.time <= 35) {
+            int left = 36 - this.time;
+            Vec3 to = this.mark.subtract(this.position()).scale(1.0 / left);
+            glide(getX() + to.x, getY() + to.y, getZ() + to.z);
+            level.sendParticles(ParticleTypes.FLAME, getX(), getY() + 4, getZ(), 60, 3, 3, 3, 0.05);
+        }
+        if (this.time == 36) {
+            roar(SoundEvents.GENERIC_EXPLODE.value(), 10.0F, 0.6F);
+            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 1, getZ(), 3, 4, 0.5, 4, 0);
+            level.sendParticles(ParticleTypes.LAVA, getX(), getY() + 1, getZ(), 120, 8, 0.5, 8, 0);
+            ring(level, 5, 1.0);
+            ring(level, 9, 0.6);
+            shockwave(level, 15, (float) spec.damage() * 1.2F, 1.8, 1.2);
+        }
+        if (this.time > 66) {
+            change(State.PATROL);
+        }
+    }
+
+    /** Come down beside the prey and sweep the whole ground with the tail. */
+    private void smash(ServerLevel level, LivingEntity prey) {
+        if (!this.struck) {
+            if (prey == null || this.time > 80) {
+                change(State.PATROL);
+                return;
+            }
+            loopAnim("glide");
+            Vec3 floor = new Vec3(prey.getX(), ground(level, prey.getX(), prey.getZ()), prey.getZ());
+            double flat = Math.hypot(floor.x - getX(), floor.z - getZ());
+            if (flat < 12 && getY() - floor.y < 2) {
+                this.struck = true;
+                this.time = 0;
+                this.mark = floor;
+                playAnim("smash", 60);
+            } else {
+                fly(flat < 12 ? new Vec3(getX(), floor.y, getZ()) : floor.add(0, 3, 0), 0.7, 12.0F);
+                if (flat < 12) {
+                    glide(getX(), Math.max(floor.y, getY() - 0.6), getZ());
+                }
+            }
+            return;
+        }
+        this.setXRot(0);
+        if (this.time < 14 && prey != null) {
+            turnTo(prey.position(), 10.0F);
+        }
+        if (this.time == 26) {
+            roar(SoundEvents.GENERIC_EXPLODE.value(), 8.0F, 0.8F);
+            ring(level, 10, 0.9);
+            level.sendParticles(ParticleTypes.SWEEP_ATTACK, getX(), getY() + 1, getZ(), 60, 8, 1, 8, 0);
+            shockwave(level, 17, (float) spec.damage() * 0.9F, 2.6, 0.7);
+        }
+        if (this.time > 60) {
+            this.angle = Math.atan2(getZ() - this.home.z, getX() - this.home.x);
+            change(State.RISE);
+        }
+    }
+
+    private void ring(ServerLevel level, double radius, double speed) {
+        for (int i = 0; i < 64; i++) {
+            double a = i * Math.PI / 32;
+            level.sendParticles(ParticleTypes.FLAME, getX() + Math.cos(a) * radius, getY() + 0.6, getZ() + Math.sin(a) * radius,
+                    0, Math.cos(a), 0.05, Math.sin(a), speed);
+        }
+    }
+
+    private void shockwave(ServerLevel level, double radius, float damage, double push, double lift) {
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(radius),
+                e -> e != this && !(e instanceof Vulture) && fair(e))) {
+            e.igniteForSeconds(3.0F);
+            strike(level, e, damage, push, lift);
+        }
+    }
+
+    @Override
+    protected void clientTick() {
+        if (this.tickCount % 2 == 0) {
+            mote(ParticleTypes.SMALL_FLAME, 9.0, 6.0, 0.04);
+            mote(ParticleTypes.SMOKE, 9.0, 6.0, 0.05);
         }
     }
 
@@ -274,7 +378,7 @@ public class Dragon extends Creature {
             turnTo(prey.position(), 3.0F);
             if (!this.warned) {
                 this.warned = true;
-                playAnim("roar", 50);
+                playAnim("roar", 60);
                 roar(SoundEvents.ENDER_DRAGON_GROWL, 8.0F, 0.8F);
             }
             return;
@@ -324,11 +428,13 @@ public class Dragon extends Creature {
 
     private void attack(ServerLevel level) {
         // never the same move twice in a row
-        this.move = (this.move + 1 + this.random.nextInt(3)) % 4;
+        this.move = (this.move + 1 + this.random.nextInt(5)) % 6;
         change(switch (this.move) {
             case 0 -> State.DIVE;
             case 1 -> State.BREATHE;
             case 2 -> State.GUST;
+            case 3 -> State.METEOR;
+            case 4 -> State.SMASH;
             default -> State.COMMAND;
         });
     }
