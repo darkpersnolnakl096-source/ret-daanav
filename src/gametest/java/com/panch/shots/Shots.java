@@ -43,26 +43,35 @@ public class Shots implements FabricClientGameTest {
         run(context, "forceload add -64 -64 63 63");
         run(context, "kill @e[type=!player]");
 
+        // empty the pools the server test left behind
+        for (int y = -60; y < -36; y += 8) {
+            run(context, "fill -32 " + y + " -32 31 " + (y + 7) + " 31 air");
+        }
+
         // ---- the Hollow King
-        look(context, 0, -45, 24, 0, -53, 0);
-        run(context, "summon retdaanav:hollow_king 0 -58 0 {Tags:[\"k\"]}");
+        look(context, 0, -52, 20, 0, -54, 0);
+        run(context, "summon retdaanav:hollow_king 0 -59 0 {Tags:[\"k\"]}");
         shots(context, "king_idle", 2, 25);
-        dummy(context, 14, -60, 10);
-        run(context, "damage @e[tag=k,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
-        look(context, -14, -40, 34, 4, -54, 2);
-        shots(context, "king_fight", 12, 14);
+        dummy(context, 0, -60, 16);
+        for (int i = 0; i < 24; i++) {
+            run(context, "damage @e[tag=k,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
+            run(context, "execute at @e[tag=k,limit=1] run tp @p ~-20 ~8 ~14 facing entity @e[tag=k,limit=1]");
+            shots(context, "king_fight" + i, 1, 11);
+            report(context);
+        }
         run(context, "kill @e[type=!player]");
-        sleep(3000);
+        sleep(8000);
 
         // ---- the dragon
-        look(context, 30, -40, 34, 0, -54, 0);
+        look(context, 40, -40, 44, 0, -54, 0);
         run(context, "summon retdaanav:ajgar_dragon 0 -59 0 {Tags:[\"d\"]}");
         shots(context, "dragon_rest", 2, 25);
         dummy(context, 14, -60, 10);
-        run(context, "damage @e[tag=d,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
-        for (int i = 0; i < 14; i++) {
-            run(context, "execute at @e[tag=d,limit=1] run tp @p ~28 ~12 ~30 facing entity @e[tag=d,limit=1]");
-            shots(context, "dragon_fight" + i, 1, 18);
+        for (int i = 0; i < 24; i++) {
+            run(context, "damage @e[tag=d,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
+            run(context, "execute at @e[tag=d,limit=1] run tp @p ~36 ~14 ~38 facing entity @e[tag=d,limit=1]");
+            shots(context, "dragon_fight" + i, 1, 16);
+            report(context);
         }
         run(context, "kill @e[type=!player]");
         sleep(3000);
@@ -90,9 +99,25 @@ public class Shots implements FabricClientGameTest {
         run(context, "damage @e[tag=l,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
         for (int i = 0; i < 14; i++) {
             run(context, "execute at @e[tag=l,limit=1] run tp @p ~10 -22 ~40 facing entity @e[tag=l,limit=1]");
+            run(context, "damage @e[tag=l,limit=1] 1 minecraft:mob_attack by @e[tag=dummy,limit=1]");
             shots(context, "levi_fight" + i, 1, 30);
+            report(context);
         }
         System.out.println("PROBE done");
+    }
+
+    /** Which animation each creature is playing, for the log. */
+    private static void report(ClientGameTestContext context) {
+        String seen = context.computeOnClient(client -> {
+            StringBuilder out = new StringBuilder();
+            for (var e : client.level.entitiesForRendering()) {
+                if (e instanceof com.panch.retdaanav.Creature c) {
+                    out.append(c.getType().toShortString()).append('=').append(c.anim).append(' ');
+                }
+            }
+            return out.toString();
+        });
+        System.out.println("PROBE " + seen);
     }
 
     private static void dummy(ClientGameTestContext context, int x, int y, int z) {
