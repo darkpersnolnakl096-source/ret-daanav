@@ -21,6 +21,10 @@ jobs:
           rm -rf "/tmp/Panch Pradesh II" && mv /tmp/w2/world "/tmp/Panch Pradesh II"
           cp /tmp/w2/map.png "/tmp/Panch Pradesh II/map.png"
           cd /tmp && zip -qr -9 Panch-Pradesh-II.zip "Panch Pradesh II"
+          # only the parts that hold the two landmarks, for a world that is already being played
+          cd "/tmp/Panch Pradesh II/region"
+          zip -q -9 /tmp/landmarks-regions.zip r.5.-6.mca r.5.-7.mca r.-10.8.mca r.-9.8.mca
+          cd /tmp
           du -sh "/tmp/Panch Pradesh II" /tmp/Panch-Pradesh-II.zip
           # a release file may be at most 2 GB
           [ $(stat -c %s Panch-Pradesh-II.zip) -lt 2000000000 ]
@@ -29,6 +33,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="world-$(tr -d ' \n' < tools/world2/RELEASE)"
-          gh release create "$tag" /tmp/Panch-Pradesh-II.zip /tmp/w2/map.png --target "$GITHUB_SHA" --latest=false \
+          gh release create "$tag" /tmp/Panch-Pradesh-II.zip /tmp/landmarks-regions.zip /tmp/w2/map.png --target "$GITHUB_SHA" --latest=false \
             --title "Panch Pradesh II (world, Java 1.21.11)" \
-            --notes "Unzip and put the 'Panch Pradesh II' folder in .minecraft/saves."
+            --notes "Unzip and put the 'Panch Pradesh II' folder in .minecraft/saves. Already playing it? Unzip landmarks-regions.zip into its region folder instead (replace the files)."

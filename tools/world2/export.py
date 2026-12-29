@@ -4,6 +4,7 @@ import sys, os, io, struct, zlib, gzip, time, math, json
 import numpy as np
 from scipy import ndimage
 from multiprocessing import Pool
+import landmarks
 from terrain import vnoise, fbm, ss, blob, SEA, SIZE, HALF, THRONE, design
 
 OUT = sys.argv[1]
@@ -529,6 +530,9 @@ def chunk(m, things, li, lj, wx, wz):
         tl = lawn & (r2 >= .31) & (r2 < .34) & (a[np.minimum(yi + 1, 383), zz, xx] == 0)
         a[yi[tl], zz[tl], xx[tl]] = tall_lo
         a[np.minimum(yi[tl] + 1, 383), zz[tl], xx[tl]] = tall_hi
+    chests = landmarks.stamp(a, hh, wx, wz)
+    bes = list(G.get("be", {}).get((wx, wz), [])) + [
+        {"id": "minecraft:chest", "x": x_, "y": y_, "z": z_, "LootTable": "minecraft:chests/end_city_treasure"} for x_, y_, z_ in chests]
     bc = bio[2::4, 2::4]
     u, inv = np.unique(np.broadcast_to(bc, (4, 4, 4)), return_inverse=True)
     biomes = {"palette": ["minecraft:" + BIOMES[i] for i in u.tolist()]}
@@ -553,7 +557,7 @@ def chunk(m, things, li, lj, wx, wz):
             bs["data"] = pack(inv.ravel(), max(4, (len(u) - 1).bit_length()))
         secs.append({"Y": Byte(s - 4), "block_states": bs, "biomes": biomes})
     return nbt({"DataVersion": 4671, "xPos": wx, "yPos": -4, "zPos": wz, "Status": "minecraft:full",
-                "LastUpdate": Long(0), "InhabitedTime": Long(0), "isLightOn": Byte(0), "sections": secs, "block_entities": G.get("be", {}).get((wx, wz), [])})
+                "LastUpdate": Long(0), "InhabitedTime": Long(0), "isLightOn": Byte(0), "sections": secs, "block_entities": bes})
 
 def window(a, x0, z0):
     ix = np.clip(np.arange(x0, x0 + 512) + HALF, 0, SIZE - 1)
@@ -659,6 +663,7 @@ if __name__ == "__main__":
     import build, views
     sites = build.apply(G, sys.modules[__name__])
     json.dump(sites, open(f"{OUT}/sites.json", "w"))
+    landmarks.load(b)
     os.makedirs(f"{OUT}/world/region", exist_ok=True)
     areas = [tuple(int(v) for v in s.split(",")) for s in sys.argv[2:]]
     if os.environ.get("PHOTOS"):
