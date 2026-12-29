@@ -21,9 +21,10 @@ jobs:
           rm -rf "/tmp/Panch Pradesh II" && mv /tmp/w2/world "/tmp/Panch Pradesh II"
           cp /tmp/w2/map.png "/tmp/Panch Pradesh II/map.png"
           cd /tmp && zip -qr -9 Panch-Pradesh-II.zip "Panch Pradesh II"
-          # only the parts that hold the two landmarks, for a world that is already being played
+          # only the parts that hold the landmarks and the cave mines, for a world that is already being played
           cd "/tmp/Panch Pradesh II/region"
-          zip -q -9 /tmp/landmarks-regions.zip r.5.-6.mca r.5.-7.mca r.-10.8.mca r.-9.8.mca
+          zip -q -9 /tmp/landmarks-regions.zip r.5.-6.mca r.5.-7.mca r.-10.8.mca r.-9.8.mca \
+            r.-7.0.mca r.-2.-7.mca r.-1.-2.mca r.-1.4.mca r.-1.5.mca r.0.-2.mca r.0.2.mca r.0.3.mca r.0.4.mca r.0.5.mca r.6.-1.mca r.6.0.mca
           cd /tmp
           du -sh "/tmp/Panch Pradesh II" /tmp/Panch-Pradesh-II.zip
           # a release file may be at most 2 GB
