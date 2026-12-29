@@ -20,8 +20,22 @@ public final class PanchCommand {
             for (String name : Places.PLACES.keySet()) {
                 locate.then(Commands.literal(name).executes(context -> locate(context, name)));
             }
-            dispatcher.register(Commands.literal("panch").executes(PanchCommand::list).then(locate));
+            var check = Commands.literal("check");
+            var bulao = Commands.literal("bulao").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+            for (String name : new String[]{"dragon", "leviathan", "worm"}) {
+                check.then(Commands.literal(name).executes(context -> say(context,
+                        BossHomes.status(context.getSource().getServer().overworld(), name))));
+                bulao.then(Commands.literal(name).executes(context -> say(context,
+                        BossHomes.summon(context.getSource().getServer().overworld(), name))));
+            }
+            dispatcher.register(Commands.literal("panch").executes(PanchCommand::list)
+                    .then(locate).then(check).then(bulao));
         });
+    }
+
+    private static int say(CommandContext<CommandSourceStack> context, String text) {
+        context.getSource().sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.GOLD), false);
+        return 1;
     }
 
     private static int list(CommandContext<CommandSourceStack> context) {

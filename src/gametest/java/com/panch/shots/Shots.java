@@ -103,6 +103,24 @@ public class Shots implements FabricClientGameTest {
             shots(context, "levi_fight" + i, 1, 30);
             report(context);
         }
+        run(context, "kill @e[type=!player]");
+
+        // ---- the dragon must be waiting in the real lair when a player arrives the way /panch locate sends them
+        run(context, "tp @p 2900 219 -2924 facing 2900 232 -2994");
+        context.waitTicks(400);
+        shots(context, "nest", 3, 60);
+        run(context, "panch check dragon");
+        int dragons = context.computeOnClient(client -> {
+            int n = 0;
+            for (var e : client.level.entitiesForRendering()) {
+                if (e instanceof com.panch.retdaanav.Dragon) {
+                    n++;
+                    System.out.println("PROBE dragon at " + e.blockPosition());
+                }
+            }
+            return n;
+        });
+        System.out.println("PROBE nest dragons=" + dragons);
         System.out.println("PROBE done");
     }
 
