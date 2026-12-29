@@ -15,6 +15,7 @@ public final class Places {
         PLACES.put("vanvasi", new int[][]{{3396,105,-82}});
         PLACES.put("sagarpur", new int[][]{{-112,99,2568}});
         PLACES.put("jalnagari", new int[][]{{-296,64,2720}});
+        PLACES.put("gufa", new int[][]{{350,71,1468}, {-32,72,-728}, {-882,105,-3470}, {-3502,77,404}, {3428,72,2}, {24,65,2632}, {-340,67,2824}});
         PLACES.put("dragon", new int[][]{{2900,219,-2924}});
         PLACES.put("hollowking", new int[][]{{-4500,65,4504}});
         PLACES.put("leviathan", new int[][]{{-800,64,3900}});
