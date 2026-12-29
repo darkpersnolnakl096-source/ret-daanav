@@ -121,6 +121,22 @@ public class Shots implements FabricClientGameTest {
             return n;
         });
         System.out.println("PROBE nest dragons=" + dragons);
+        // ---- the two maps
+        context.runOnClient(client -> client.options.hideGui = false);
+        context.waitTicks(20);
+        context.takeScreenshot("map_corner");
+        context.runOnClient(client -> client.setScreen(new com.panch.retdaanav.client.MapScreen(
+                client.options.keyInventory)));
+        context.waitTicks(20);
+        context.takeScreenshot("map_full");
+        context.runOnClient(client -> {
+            for (int i = 0; i < 5; i++) {
+                client.screen.mouseScrolled(client.screen.width / 2.0, client.screen.height / 2.0, 0, 1);
+            }
+        });
+        context.waitTicks(20);
+        context.takeScreenshot("map_zoom");
+        context.runOnClient(client -> client.setScreen(null));
         System.out.println("PROBE done");
     }
 

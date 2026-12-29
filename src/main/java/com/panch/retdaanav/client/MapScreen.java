@@ -1,0 +1,88 @@
+package com.panch.retdaanav.client;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+/** The whole world at once: wheel to zoom, drag to move. */
+public final class MapScreen extends Screen {
+    private final KeyMapping key;
+    private double atX, atZ;
+    private float zoom = 1.0F;
+
+    public MapScreen(KeyMapping key) {
+        super(Component.literal("Dragonreach"));
+        this.key = key;
+    }
+
+    private float perBlock() {
+        return (Math.min(this.width, this.height) - 24) / 10000.0F * this.zoom;
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        float per = perBlock();
+        float cx = this.width / 2.0F, cy = this.height / 2.0F;
+        WorldMap.picture(g, cx, cy, this.atX, this.atZ, per);
+        for (WorldMap.Mark mark : WorldMap.MARKS) {
+            if (mark.kind() == WorldMap.Kind.MINE && this.zoom < 3) {
+                continue; // too crowded from high up
+            }
+            int x = Math.round(cx + (float) (mark.x() - this.atX) * per);
+            int y = Math.round(cy + (float) (mark.z() - this.atZ) * per);
+            WorldMap.icon(g, mark.kind(), x, y);
+            // Saltport and Deepmere are neighbours: one label above, one below
+            int lift = mark.name().equals("Saltport") ? -13 : 6;
+            g.drawCenteredString(this.font, mark.name(), x, y + lift,
+                    mark.kind() == WorldMap.Kind.BOSS ? 0xFFFF8A7A : 0xFFFFFFFF);
+        }
+        WorldMap.creatures(g, this.minecraft, cx, cy, this.atX, this.atZ, per);
+        var player = this.minecraft.player;
+        WorldMap.arrow(g, cx + (float) (player.getX() - this.atX) * per,
+                cy + (float) (player.getZ() - this.atZ) * per, player.getYRot());
+
+        int wx = Math.round((float) (this.atX + (mouseX - cx) / per));
+        int wz = Math.round((float) (this.atZ + (mouseY - cy) / per));
+        g.fill(0, this.height - 13, this.width, this.height, 0xC0000000);
+        g.drawCenteredString(this.font, "Tum: " + player.getBlockX() + " " + player.getBlockZ()
+                + "   Mouse: " + wx + " " + wz + "   (scroll = zoom, drag = ghumao)", this.width / 2,
+                this.height - 10, 0xFFFFFFFF);
+        super.render(g, mouseX, mouseY, partial);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double sideways, double amount) {
+        float before = perBlock();
+        double x = this.atX + (mouseX - this.width / 2.0) / before, z = this.atZ + (mouseY - this.height / 2.0) / before;
+        this.zoom = Math.max(1.0F, Math.min(16.0F, this.zoom * (amount > 0 ? 1.3F : 1 / 1.3F)));
+        float after = perBlock();
+        // what was under the mouse stays under the mouse
+        this.atX = x - (mouseX - this.width / 2.0) / after;
+        this.atZ = z - (mouseY - this.height / 2.0) / after;
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        this.atX = Math.max(-5000, Math.min(5000, this.atX - dx / perBlock()));
+        this.atZ = Math.max(-5000, Math.min(5000, this.atZ - dy / perBlock()));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (this.key.matches(event)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

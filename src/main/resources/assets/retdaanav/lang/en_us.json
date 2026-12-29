@@ -11,5 +11,8 @@
  "entity.retdaanav.pari_machhli": "Pari Machhli",
  "entity.retdaanav.gubbara_machhli": "Gubbara Machhli",
  "entity.retdaanav.lalten_machhli": "Lalten Machhli",
- "entity.retdaanav.hollow_king": "The Hollow King"
+ "entity.retdaanav.hollow_king": "The Hollow King",
+ "key.category.retdaanav.map": "Dragonreach Map",
+ "key.retdaanav.map": "World map",
+ "key.retdaanav.map_zoom": "Corner map zoom / hide"
 }
