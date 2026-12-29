@@ -104,17 +104,38 @@ public class CreatureRenderer<T extends Mob> extends MobRenderer<T, CreatureStat
         }
         float[] out = new float[LeviathanModel.DIST.length * 9];
         double turn = Math.toRadians(180.0 - state.bodyRot), cos = Math.cos(turn), sin = Math.sin(turn);
+        // the wave makes the line longer than the path, so measure along the waved line itself,
+        // or the joints drift apart and the body shows gaps
+        int from = -12, step = 4;
+        int count = ((int) LeviathanModel.DIST[LeviathanModel.DIST.length - 1] + 24 - from) / step + 1;
+        Vec3[] line = new Vec3[count];
+        double[] run = new double[count];
+        for (int i = 0; i < count; i++) {
+            float u = from + i * step;
+            Vec3 p = along(way, length, u * size / 16.0);
+            // sideways swimming wave, stronger towards the tail
+            Vec3 fwd = along(way, length, (u - 8.0) * size / 16.0).subtract(along(way, length, (u + 8.0) * size / 16.0));
+            Vec3 side = new Vec3(fwd.z, 0, -fwd.x);
+            side = side.lengthSqr() < 1.0E-6 ? Vec3.ZERO : side.normalize();
+            double amp = state.swimWave * (0.12 + 0.88 * Math.min(1.0, Math.max(0.0, u) / 380.0)) * size / 16.0;
+            line[i] = p.add(side.scale(amp * Math.sin(u * 0.019 - state.swimPhase)));
+            if (i > 0) {
+                run[i] = run[i - 1] + line[i].distanceTo(line[i - 1]) * 16.0 / size;
+            }
+        }
+        double atHead = run[-from / step];
+        for (int i = 0; i < count; i++) {
+            run[i] -= atHead;
+        }
         for (int joint = 0; joint < LeviathanModel.DIST.length; joint++) {
             float d = LeviathanModel.DIST[joint];
             float[] at = {d, d + 9.0F, d - 9.0F};
             for (int k = 0; k < 3; k++) {
-                Vec3 p = along(way, length, at[k] * size / 16.0);
-                // sideways swimming wave, stronger towards the tail
-                Vec3 fwd = along(way, length, (at[k] - 8.0) * size / 16.0).subtract(along(way, length, (at[k] + 8.0) * size / 16.0));
-                Vec3 side = new Vec3(fwd.z, 0, -fwd.x);
-                side = side.lengthSqr() < 1.0E-6 ? Vec3.ZERO : side.normalize();
-                double amp = state.swimWave * (0.12 + 0.88 * Math.min(1.0, Math.max(0.0, at[k]) / 380.0)) * size / 16.0;
-                p = p.add(side.scale(amp * Math.sin(at[k] * 0.019 - state.swimPhase)));
+                int i = 1;
+                while (i < count - 1 && run[i] < at[k]) {
+                    i++;
+                }
+                Vec3 p = line[i - 1].lerp(line[i], (at[k] - run[i - 1]) / Math.max(1.0E-6, run[i] - run[i - 1]));
                 Vec3 w = p.subtract(base);
                 double x = w.x * cos - w.z * sin, z = w.x * sin + w.z * cos;
                 int o = joint * 9 + k * 3;
