@@ -19,13 +19,13 @@ public final class MapScreen extends Screen {
     }
 
     private float perBlock() {
-        return (Math.min(this.width, this.height) - 24) / 10000.0F * this.zoom;
+        return (Math.min(this.width, this.height) - 46) / 10000.0F * this.zoom;
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         float per = perBlock();
-        float cx = this.width / 2.0F, cy = this.height / 2.0F;
+        float cx = this.width / 2.0F, cy = this.height / 2.0F - 6;
         WorldMap.picture(g, cx, cy, this.atX, this.atZ, per);
         for (WorldMap.Mark mark : WorldMap.MARKS) {
             if (mark.kind() == WorldMap.Kind.MINE && this.zoom < 3) {
@@ -34,10 +34,15 @@ public final class MapScreen extends Screen {
             int x = Math.round(cx + (float) (mark.x() - this.atX) * per);
             int y = Math.round(cy + (float) (mark.z() - this.atZ) * per);
             WorldMap.icon(g, mark.kind(), x, y);
-            // Saltport and Deepmere are neighbours: one label above, one below
-            int lift = mark.name().equals("Saltport") ? -13 : 6;
-            g.drawCenteredString(this.font, mark.name(), x, y + lift,
-                    mark.kind() == WorldMap.Kind.BOSS ? 0xFFFF8A7A : 0xFFFFFFFF);
+            int colour = mark.kind() == WorldMap.Kind.BOSS ? 0xFFFF8A7A : 0xFFFFFFFF;
+            if (mark.name().equals("Saltport")) {
+                // Firstlight above it and Deepmere below: this one is named to the side
+                g.drawString(this.font, mark.name(), x + 7, y - 4, colour, true);
+            } else {
+                // up close a village is named above itself, clear of its mine
+                int lift = mark.kind() == WorldMap.Kind.VILLAGE && this.zoom >= 3 ? -13 : 6;
+                g.drawCenteredString(this.font, mark.name(), x, y + lift, colour);
+            }
         }
         WorldMap.creatures(g, this.minecraft, cx, cy, this.atX, this.atZ, per);
         var player = this.minecraft.player;
@@ -56,12 +61,12 @@ public final class MapScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double sideways, double amount) {
         float before = perBlock();
-        double x = this.atX + (mouseX - this.width / 2.0) / before, z = this.atZ + (mouseY - this.height / 2.0) / before;
+        double x = this.atX + (mouseX - this.width / 2.0) / before, z = this.atZ + (mouseY - this.height / 2.0 + 6) / before;
         this.zoom = Math.max(1.0F, Math.min(16.0F, this.zoom * (amount > 0 ? 1.3F : 1 / 1.3F)));
         float after = perBlock();
         // what was under the mouse stays under the mouse
         this.atX = x - (mouseX - this.width / 2.0) / after;
-        this.atZ = z - (mouseY - this.height / 2.0) / after;
+        this.atZ = z - (mouseY - this.height / 2.0 + 6) / after;
         return true;
     }
 
