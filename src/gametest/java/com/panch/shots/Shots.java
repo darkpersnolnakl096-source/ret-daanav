@@ -105,6 +105,60 @@ public class Shots implements FabricClientGameTest {
         }
         run(context, "kill @e[type=!player]");
 
+        // ---- the dragon's wings and Featherstorm, on the player
+        run(context, "gamemode creative @p");
+        look(context, 200, -60, 200, 200, -59, 220);
+        run(context, "kill @e[type=!player]");
+        run(context, "execute as @p run panch wings");
+        dummy(context, 200, -60, 214);
+        run(context, "data merge entity @e[tag=dummy,limit=1] {NoAI:1b}");
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        context.waitTicks(40);
+        context.takeScreenshot("wings_rest");
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        context.waitTicks(10);
+        context.takeScreenshot("wings_rest_front");
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        context.runOnClient(client -> client.player.getAbilities().flying = true);
+        context.runOnClient(client -> client.player.onUpdateAbilities());
+        context.waitTicks(30);
+        shots(context, "wings_fly", 3, 6);
+        run(context, "tp @p 200 -59 200 0 8");
+        context.waitTicks(10);
+        run(context, "execute as @p run panch wings storm");
+        for (int i = 0; i < 9; i++) {
+            context.waitTicks(i == 0 ? 8 : 11);
+            context.takeScreenshot("storm" + i);
+            System.out.println("PROBE feathers=" + context.computeOnClient(client -> {
+                int n = 0;
+                for (var e : client.level.entitiesForRendering()) {
+                    if (e instanceof com.panch.retdaanav.Feather) {
+                        n++;
+                    }
+                }
+                return n;
+            }));
+        }
+        context.waitTicks(40);
+        run(context, "data get entity @e[tag=dummy,limit=1] Health");
+        System.out.println("PROBE golem " + context.computeOnClient(client -> {
+            for (var e : client.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.animal.golem.IronGolem g) {
+                    return "health=" + g.getHealth();
+                }
+            }
+            return "gone";
+        }));
+        // fast flight
+        context.getInput().holdKey(options -> options.keyUp);
+        context.getInput().holdKey(options -> options.keySprint);
+        shots(context, "wings_dash", 3, 10);
+        context.getInput().releaseKey(options -> options.keyUp);
+        context.getInput().releaseKey(options -> options.keySprint);
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        run(context, "kill @e[type=!player]");
+        run(context, "gamemode spectator @p");
+
         // ---- the dragon must be waiting in the real lair when a player arrives the way /panch locate sends them
         run(context, "tp @p 2900 219 -2924 facing 2900 232 -2994");
         context.waitTicks(400);

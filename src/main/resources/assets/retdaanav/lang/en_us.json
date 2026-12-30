@@ -13,6 +13,10 @@
  "entity.retdaanav.lalten_machhli": "Lalten Machhli",
  "entity.retdaanav.hollow_king": "The Hollow King",
  "key.category.retdaanav.map": "Dragonreach Map",
+ "key.category.retdaanav.powers": "Dragonreach Powers",
+ "key.retdaanav.wings": "Wear / stow wings",
+ "key.retdaanav.featherstorm": "Featherstorm",
+ "entity.retdaanav.ember_feather": "Ember Feather",
  "key.retdaanav.map": "World map",
  "key.retdaanav.map_zoom": "Corner map zoom / hide"
 }

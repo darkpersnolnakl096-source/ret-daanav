@@ -33,6 +33,7 @@ public class RetDaanavMod implements ModInitializer {
     public static EntityType<Shark> SHARK;
     public static EntityType<Whale> WHALE;
     public static EntityType<Octopus> OCTOPUS;
+    public static EntityType<Feather> FEATHER;
     public static final List<EntityType<Fish>> FISH = new ArrayList<>();
     public static final String[] FISH_NAMES = {"narangi_machhli", "neeli_machhli", "pari_machhli", "gubbara_machhli", "lalten_machhli"};
 
@@ -91,6 +92,9 @@ public class RetDaanavMod implements ModInitializer {
             FISH.add(swimmer(name, 0.9F, 0.7F, MobCategory.WATER_AMBIENT,
                     new Spec(4, 0, 0.18, Spec.Temper.PEACEFUL, 16, 0, false), Fish::new));
         }
+        FEATHER = register("ember_feather", EntityType.Builder.<Feather>of(Feather::new, MobCategory.MISC)
+                .sized(0.3F, 0.3F).noSave().clientTrackingRange(6).updateInterval(1));
+        Powers.register();
         spawns();
         BossHomes.register();
         PanchCommand.register();

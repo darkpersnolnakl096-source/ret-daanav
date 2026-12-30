@@ -28,8 +28,18 @@ public final class PanchCommand {
                 bulao.then(Commands.literal(name).executes(context -> say(context,
                         BossHomes.summon(context.getSource().getServer().overworld(), name))));
             }
+            // to try the powers without the fight (needs cheats)
+            var wings = Commands.literal("wings").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .executes(context -> {
+                        Powers.grant(context.getSource().getPlayerOrException());
+                        return 1;
+                    })
+                    .then(Commands.literal("storm").executes(context -> {
+                        Powers.storm(context.getSource().getPlayerOrException());
+                        return 1;
+                    }));
             dispatcher.register(Commands.literal("panch").executes(PanchCommand::list)
-                    .then(locate).then(check).then(bulao));
+                    .then(locate).then(check).then(bulao).then(wings));
         });
     }
 
