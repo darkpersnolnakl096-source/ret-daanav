@@ -19,7 +19,11 @@ public final class MapScreen extends Screen {
     }
 
     private float perBlock() {
-        return (Math.min(this.width, this.height) - 46) / 10000.0F * this.zoom;
+        return (Math.min(this.width, this.height) - 56) / 10000.0F * this.zoom;
+    }
+
+    private int cx() {
+        return this.width / 2;
     }
 
     @Override
@@ -51,10 +55,17 @@ public final class MapScreen extends Screen {
 
         int wx = Math.round((float) (this.atX + (mouseX - cx) / per));
         int wz = Math.round((float) (this.atZ + (mouseY - cy) / per));
-        g.fill(0, this.height - 13, this.width, this.height, 0xC0000000);
-        g.drawCenteredString(this.font, "Tum: " + player.getBlockX() + " " + player.getBlockZ()
-                + "   Mouse: " + wx + " " + wz + "   (scroll = zoom, drag = ghumao)", this.width / 2,
-                this.height - 10, 0xFFFFFFFF);
+        // framed like an old chart: a beam all round, the name on a banner, the bearings on a scroll below
+        Medieval.carved(g, 8, 8, this.width - 16, this.height - 16, 8);
+        g.fill(cx() - 66, 2, cx() + 66, 25, Medieval.INK);
+        Medieval.wood(g, cx() - 64, 4, 128, 19);
+        Medieval.outline(g, cx() - 63, 5, 126, 17, Medieval.GOLD);
+        Medieval.title(g, "title_map", cx(), 7, 230, 26);
+        String text = "You " + player.getBlockX() + " " + player.getBlockZ() + "    Pointer " + wx + " " + wz
+                + "    scroll: zoom, drag: move";
+        int tw = this.font.width(text) + 16;
+        Medieval.note(g, cx() - tw / 2, this.height - 22, tw, 14);
+        g.drawString(this.font, text, cx() - this.font.width(text) / 2, this.height - 19, Medieval.TEXT, false);
         super.render(g, mouseX, mouseY, partial);
     }
 

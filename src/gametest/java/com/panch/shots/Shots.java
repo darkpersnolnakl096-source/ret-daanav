@@ -244,6 +244,43 @@ public class Shots implements FabricClientGameTest {
         context.waitTicks(20);
         context.takeScreenshot("map_zoom");
         context.runOnClient(client -> client.setScreen(null));
+        // ---- every other window, to see the old look on each
+        run(context, "gamemode survival @p");
+        run(context, "give @p minecraft:diamond_sword");
+        run(context, "give @p minecraft:bread 32");
+        context.runOnClient(client -> client.setScreen(
+                new net.minecraft.client.gui.screens.inventory.InventoryScreen(client.player)));
+        context.waitTicks(10);
+        context.takeScreenshot("gui_inventory");
+        context.runOnClient(client -> client.setScreen(null));
+        for (String block : new String[]{"chest", "crafting_table", "furnace", "anvil", "enchanting_table"}) {
+            run(context, "execute as @p at @s run setblock ~ ~ ~2 minecraft:" + block);
+            context.runOnClient(client -> {
+                var at = client.player.blockPosition().offset(0, 0, 2);
+                client.gameMode.useItemOn(client.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                        new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at),
+                                net.minecraft.core.Direction.UP, at, false));
+            });
+            context.waitTicks(15);
+            context.takeScreenshot("gui_" + block);
+            context.runOnClient(client -> client.player.closeContainer());
+            context.waitTicks(5);
+            run(context, "execute as @p at @s run setblock ~ ~ ~2 air");
+        }
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)));
+        context.waitTicks(10);
+        context.takeScreenshot("gui_pause");
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(
+                null, client.options)));
+        context.waitTicks(10);
+        context.takeScreenshot("gui_options");
+        context.runOnClient(client -> client.setScreen(null));
+        run(context, "gamemode creative @p");
+        context.runOnClient(client -> client.setScreen(
+                new net.minecraft.client.gui.screens.inventory.InventoryScreen(client.player)));
+        context.waitTicks(10);
+        context.takeScreenshot("gui_creative");
+        context.runOnClient(client -> client.setScreen(null));
         System.out.println("PROBE done");
     }
 

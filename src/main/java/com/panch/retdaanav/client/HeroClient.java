@@ -15,6 +15,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
@@ -24,7 +25,6 @@ import java.util.List;
 
 /** The medieval HUD at the bottom left, the quest note, and the stat screen [K]. */
 public final class HeroClient {
-    private static final int INK = 0xFF17100C, GOLD = 0xFFC9A558, DARK_GOLD = 0xFF7A5F2C, WOOD = 0xE6241A14;
     private static List<Integer> sheet = List.of(0, 0, 0, 0, 0, 0, 0);
     /** health as it was a moment ago, drawn pale behind the red so that a blow can be seen */
     private static float trail = 1;
@@ -61,58 +61,78 @@ public final class HeroClient {
                 });
     }
 
-    private static void frame(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, INK);
-        g.fill(x, y, x + w, y + h, GOLD);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, INK);
+    /** a trough bound in gilded iron, ending in a point */
+    private static void trough(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, Medieval.INK);
+        Medieval.outline(g, x - 1, y - 1, w + 2, h + 2, Medieval.GOLD);
+        g.fill(x, y + h, x + w + 1, y + h + 1, Medieval.GOLD_DARK);
+        g.fill(x, y, x + w, y + h, 0xFF2A1A10);
+        g.fill(x, y, x + w, y + 1, 0xFF140C07);
+        // the finial
+        for (int i = 0; i < (h + 4) / 2; i++) {
+            g.fill(x + w + 2 + i, y - 2 + i, x + w + 3 + i, y + h + 2 - i, Medieval.INK);
+            g.fill(x + w + 2 + i, y - 1 + i, x + w + 3 + i, y + h + 1 - i, i == 0 ? Medieval.GOLD_DARK : Medieval.GOLD);
+        }
     }
 
-    /** a bar with a lit upper edge and a dim lower one */
-    private static void bar(GuiGraphics g, int x, int y, int w, int h, float part, int light, int colour, int shade) {
+    private static void liquid(GuiGraphics g, String name, int x, int y, int w, int h, float part) {
         int full = Math.round(w * Math.max(0, Math.min(1, part)));
-        g.fill(x, y, x + full, y + h, colour);
-        g.fill(x, y, x + full, y + 1, light);
-        if (h > 3) {
-            g.fill(x, y + h - 2, x + full, y + h, shade);
+        if (full > 0) {
+            g.blit(RenderPipelines.GUI_TEXTURED, Medieval.art(name), x, y, 0.0F, 0.0F, full, h, 160, h);
         }
     }
 
     private static void panel(GuiGraphics g, Font font, LocalPlayer player) {
-        // as wide as fits beside the hotbar and the off hand slot
-        int w = Math.max(72, Math.min(130, g.guiWidth() / 2 - 91 - 36));
-        int x = 4, y = g.guiHeight() - 30;
+        // the medallion and the bars take what room there is beside the hotbar and the off hand slot
+        int total = Math.max(92, Math.min(150, g.guiWidth() / 2 - 91 - 31));
+        int x = 3, y = g.guiHeight() - 30;
+        int bx = x + 24, w = total - 32;
         float max = player.getMaxHealth(), health = player.getHealth();
         float part = health / max;
         trail = part >= trail ? part : Math.max(part, trail - 0.006F);
         PowersClient.Flyer flyer = PowersClient.get(player.getId());
         boolean wings = flyer != null && flyer.wings();
 
-        frame(g, x, y, w, 13);
-        bar(g, x + 2, y + 2, w - 4, 9, trail, 0xFFF2D7A0, 0xFFD9A86A, 0xFFB98A50);
-        bar(g, x + 2, y + 2, w - 4, 9, part, 0xFFFF7A6A, 0xFFC4232B, 0xFF7E1219);
+        trough(g, bx, y, w, 9);
+        liquid(g, "fill_trail", bx, y, w, 9, trail);
+        liquid(g, "fill_health", bx, y, w, 9, part);
         if (player.getAbsorptionAmount() > 0) {
-            bar(g, x + 2, y + 2, w - 4, 2, player.getAbsorptionAmount() / max, 0xFFFFF0A0, 0xFFFFD23C, 0xFFB98A20);
+            g.fill(bx, y, bx + Math.min(w, Math.round(w * player.getAbsorptionAmount() / max)), y + 2, 0xFFFFD23C);
         }
         for (int i = 1; i < 10; i++) {
-            int tx = x + 2 + (w - 4) * i / 10;
-            g.fill(tx, y + 8, tx + 1, y + 11, 0x66000000);
+            int tx = bx + w * i / 10;
+            g.fill(tx, y + 7, tx + 1, y + 9, 0x88000000);
         }
-        g.drawCenteredString(font, (int) Math.ceil(health * 5) + " / " + Math.round(max * 5), x + w / 2, y + 3, 0xFFFFF4E0);
+        g.drawCenteredString(font, (int) Math.ceil(health * 5) + " / " + Math.round(max * 5), bx + w / 2 + 1, y + 1,
+                Medieval.CREAM);
 
-        int fy = y + 16;
-        frame(g, x, fy, w, 9);
-        bar(g, x + 2, fy + 2, w - 4, 3, player.getFoodData().getFoodLevel() / 20.0F, 0xFFFFC465, 0xFFD9822B, 0xFF9A5516);
-        bar(g, x + 2, fy + 5, w - 4, 2, player.getFoodData().getSaturationLevel() / 20.0F,
-                0xFFFFF29A, 0xFFF2D43C, 0xFFF2D43C);
+        int hunger = w - 8;
+        trough(g, bx, y + 14, hunger, 6);
+        liquid(g, "fill_hunger", bx, y + 14, hunger, 4, player.getFoodData().getFoodLevel() / 20.0F);
+        liquid(g, "fill_saturation", bx, y + 18, hunger, 2, player.getFoodData().getSaturationLevel() / 20.0F);
 
-        int top = y - 4;
+        Medieval.image(g, "medallion", x, y - 4, 26, 26);
+
+        int top = y - 7;
         if (wings) {
-            frame(g, x, y - 8, w * 3 / 4, 5);
-            bar(g, x + 1, y - 7, w * 3 / 4 - 2, 3, PowersClient.stamina / 100.0F, 0xFFB8F4FF, 0xFF4FC3D9, 0xFF2D7F94);
-            top = y - 10;
+            trough(g, bx, y - 8, hunger, 3);
+            liquid(g, "fill_stamina", bx, y - 8, hunger, 3, PowersClient.stamina / 100.0F);
+            top = y - 13;
         }
         if (player.getArmorValue() > 0) {
-            g.drawString(font, "Armor " + player.getArmorValue(), x, top - 8, 0xFFD8D8E0, true);
+            shield(g, x + 2, top - 10);
+            g.drawString(font, Integer.toString(player.getArmorValue()), x + 13, top - 9, Medieval.CREAM, true);
+        }
+    }
+
+    private static void shield(GuiGraphics g, int x, int y) {
+        for (int row = 0; row < 10; row++) {
+            int in = row < 5 ? 0 : row - 4;
+            g.fill(x + in, y + row, x + 9 - in, y + row + 1, Medieval.INK);
+            if (row > 0 && 9 - in * 2 > 2) {
+                g.fill(x + in + 1, y + row, x + 4, y + row + 1, 0xFFC4C8D0);
+                g.fill(x + 4, y + row, x + 8 - in, y + row + 1, 0xFF80848E);
+            }
         }
     }
 
@@ -124,12 +144,17 @@ public final class HeroClient {
         Hero.Quest quest = Hero.QUESTS.get(q);
         boolean done = sheet.get(6) >= quest.need();
         String line = done ? "Return to a Quest Master" : quest.text() + "  " + sheet.get(6) + "/" + quest.need();
-        int w = Math.max(font.width(line), font.width("QUEST")) + 12;
-        int x = g.guiWidth() - w - 4, y = 44;
-        frame(g, x, y, w, 26);
-        g.fill(x + 1, y + 1, x + w - 1, y + 25, WOOD);
-        g.drawString(font, "QUEST", x + 6, y + 4, GOLD, true);
-        g.drawString(font, line, x + 6, y + 15, done ? 0xFF9CE57A : 0xFFFFF4E0, true);
+        int w = Math.max(font.width(line), 36) + 22;
+        int x = g.guiWidth() - w - 6, y = 44;
+        Medieval.note(g, x, y, w, 30);
+        // the rod it hangs from
+        Medieval.wood(g, x - 3, y - 3, w + 6, 4);
+        Medieval.outline(g, x - 4, y - 4, w + 8, 6, Medieval.INK);
+        Medieval.rivet(g, x - 3, y - 2);
+        Medieval.rivet(g, x + w, y - 2);
+        Medieval.title(g, "title_quest", x + w / 2, y + 4, 72, 24);
+        g.drawString(font, line, x + (w - font.width(line)) / 2, y + 19, done ? 0xFF2F6B1A : Medieval.TEXT, false);
+        Medieval.image(g, "seal", x + w - 8, y + 22, 14, 14);
     }
 
     public static class Stats extends Screen {
@@ -162,36 +187,61 @@ public final class HeroClient {
             }
         }
 
+        /** the unrolled scroll; drawn with the background so that the buttons lie on top of it */
+        @Override
+        public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
+            super.renderBackground(g, mouseX, mouseY, partial);
+            int x = left(), y = top();
+            Medieval.note(g, x, y, W, H);
+            for (int ry : new int[]{y - 7, y + H - 2}) {
+                Medieval.wood(g, x - 8, ry, W + 16, 9);
+                Medieval.outline(g, x - 9, ry - 1, W + 18, 11, Medieval.INK);
+                g.fill(x - 8, ry + 1, x + W + 8, ry + 2, 0x55FFE0A0);
+                for (int end : new int[]{x - 13, x + W + 9}) {
+                    g.fill(end - 1, ry - 2, end + 5, ry + 11, Medieval.INK);
+                    g.fill(end, ry - 1, end + 4, ry + 10, Medieval.GOLD);
+                    g.fill(end, ry - 1, end + 1, ry + 10, Medieval.GOLD_LIGHT);
+                }
+            }
+            Medieval.title(g, "title_character", x + W / 2, y + 9, 192, 28);
+            g.fill(x + 50, y + 27, x + W - 50, y + 28, Medieval.GOLD_DARK);
+            String points = "Stat points to spend";
+            g.drawString(this.font, points, x + (W - this.font.width(points)) / 2, y + 31, Medieval.FADED, false);
+            Medieval.image(g, "seal", x + W - 36, y + 7, 30, 30);
+            g.drawCenteredString(this.font, Integer.toString(sheet.get(0)), x + W - 21, y + 18, Medieval.CREAM);
+        }
+
         @Override
         public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
             int x = left(), y = top();
-            frame(g, x, y, W, H);
-            g.fill(x + 1, y + 1, x + W - 1, y + H - 1, 0xFF2B1F17);
-            g.fill(x + 4, y + 4, x + W - 4, y + 5, DARK_GOLD);
-            g.fill(x + 4, y + H - 5, x + W - 4, y + H - 4, DARK_GOLD);
-            for (int[] c : new int[][]{{x, y}, {x + W - 5, y}, {x, y + H - 5}, {x + W - 5, y + H - 5}}) {
-                g.fill(c[0], c[1], c[0] + 5, c[1] + 5, GOLD);
+            for (int stat = 0; stat < 4; stat++) {
+                buttons.get(stat * 2).active = sheet.get(0) > 0 && sheet.get(1 + stat) < Hero.CAP[stat];
+                buttons.get(stat * 2 + 1).active = buttons.get(stat * 2).active;
             }
-            g.drawCenteredString(this.font, "CHARACTER", x + W / 2, y + 11, GOLD);
-            g.drawCenteredString(this.font, "Stat points: " + sheet.get(0), x + W / 2, y + 26, 0xFFFFF4E0);
-            int[] tint = {0xFFC4232B, 0xFFD9822B, 0xFF8A4FD9, 0xFF4FC3D9};
+            super.render(g, mouseX, mouseY, partial);
+            String[] icons = {"icon_health", "icon_melee", "icon_ability", "icon_cooldown"};
+            int[] tint = {0xFFB01E24, 0xFF9A5A18, 0xFF6E37A0, 0xFF2A7A72};
             for (int stat = 0; stat < 4; stat++) {
                 int value = sheet.get(1 + stat), ry = y + 44 + stat * 31;
-                g.fill(x + 10, ry, x + W - 10, ry + 26, 0xFF1C130E);
-                g.fill(x + 10, ry, x + 13, ry + 26, tint[stat]);
-                g.drawString(this.font, Hero.STATS[stat] + "  " + value + "/" + Hero.CAP[stat], x + 19, ry + 4,
-                        0xFFFFF4E0, true);
+                g.fill(x + 10, ry - 1, x + W - 10, ry + 27, 0x2A5A3410);
+                g.fill(x + 10, ry + 27, x + W - 10, ry + 28, 0x885A3410);
+                // the icon in its gilded square
+                g.fill(x + 13, ry + 3, x + 35, ry + 25, Medieval.INK);
+                Medieval.outline(g, x + 14, ry + 4, 20, 20, Medieval.GOLD);
+                g.blit(RenderPipelines.GUI_TEXTURED, Medieval.art(icons[stat]), x + 15, ry + 5, 0.0F, 0.0F,
+                        18, 18, 9, 9, 9, 9);
+                g.drawString(this.font, Hero.STATS[stat] + "  " + value + "/" + Hero.CAP[stat], x + 41, ry + 3,
+                        Medieval.TEXT, false);
                 String effect = switch (stat) {
                     case Hero.HEALTH -> "Max health " + (100 + value * 20);
                     case Hero.MELEE -> "Weapon damage +" + value * 4 + "%";
                     case Hero.ABILITY -> "Ability damage +" + value * 3 + "%";
                     default -> "Cooldowns -" + Math.round(value * 1.5F) + "%";
                 };
-                g.drawString(this.font, effect, x + 19, ry + 15, 0xFFB9A98C, false);
-                buttons.get(stat * 2).active = sheet.get(0) > 0 && value < Hero.CAP[stat];
-                buttons.get(stat * 2 + 1).active = sheet.get(0) > 0 && value < Hero.CAP[stat];
+                g.drawString(this.font, effect, x + 41, ry + 13, Medieval.FADED, false);
+                g.fill(x + 41, ry + 23, x + 181, ry + 25, 0x66402810);
+                g.fill(x + 41, ry + 23, x + 41 + 140 * value / Hero.CAP[stat], ry + 25, tint[stat]);
             }
-            super.render(g, mouseX, mouseY, partial);
         }
 
         @Override

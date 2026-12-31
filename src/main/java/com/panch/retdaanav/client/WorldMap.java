@@ -78,9 +78,7 @@ public final class WorldMap {
         }
         double px = client.player.getX(), pz = client.player.getZ();
         float perBlock = SIZE / (mode == 0 ? 600.0F : 2400.0F);
-        int x = 5, y = 5;
-        g.fill(x - 2, y - 2, x + SIZE + 2, y + SIZE + 2, 0xFF1B1410);
-        g.fill(x - 1, y - 1, x + SIZE + 1, y + SIZE + 1, 0xFFC9A558);
+        int x = 8, y = 8;
         float cx = x + SIZE / 2.0F, cy = y + SIZE / 2.0F;
         g.enableScissor(x, y, x + SIZE, y + SIZE);
         picture(g, cx, cy, px, pz, perBlock);
@@ -97,16 +95,22 @@ public final class WorldMap {
         arrow(g, cx, cy, client.player.getYRot());
         g.disableScissor();
         Font font = client.font;
-        g.drawCenteredString(font, "N", (int) cx, y + 2, 0xFFFFFFFF);
-        g.drawCenteredString(font, (int) Math.floor(px) + " " + client.player.getBlockY() + " " + (int) Math.floor(pz),
-                (int) cx, y + SIZE + 5, 0xFFFFFFFF);
+        Medieval.carved(g, x, y, SIZE, SIZE, 5);
+        // the north mark sits in the upper beam
+        g.fill((int) cx - 6, y - 7, (int) cx + 7, y + 4, Medieval.INK);
+        Medieval.outline(g, (int) cx - 5, y - 6, 11, 9, Medieval.GOLD);
+        g.drawCenteredString(font, "N", (int) cx + 1, y - 5, Medieval.CREAM);
         Mark near = null;
         for (Mark mark : MARKS) {
             if (mark.kind() != Kind.MINE && (near == null || away(mark, px, pz) < away(near, px, pz))) {
                 near = mark;
             }
         }
-        g.drawCenteredString(font, near.name() + " " + (int) away(near, px, pz) + "m", (int) cx, y + SIZE + 15, 0xFFE8C97A);
+        String where = (int) Math.floor(px) + " " + client.player.getBlockY() + " " + (int) Math.floor(pz);
+        String next = near.name() + " " + (int) away(near, px, pz) + "m";
+        Medieval.note(g, x - 5, y + SIZE + 9, SIZE + 10, 23);
+        g.drawString(font, where, (int) cx - font.width(where) / 2, y + SIZE + 12, Medieval.TEXT, false);
+        g.drawString(font, next, (int) cx - font.width(next) / 2, y + SIZE + 22, 0xFF8A2A14, false);
     }
 
     static double away(Mark mark, double x, double z) {
