@@ -172,6 +172,7 @@ public class Shots implements FabricClientGameTest {
         run(context, "gamemode survival @p");
         look(context, 300, -60, 300, 300, -59, 320);
         context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        context.runOnClient(client -> client.options.hideGui = false);
         run(context, "execute as @p run panch points");
         run(context, "execute as @p run panch quest talk");
         context.waitTicks(20);
@@ -208,6 +209,7 @@ public class Shots implements FabricClientGameTest {
             context.waitTicks(40);
         }
         context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        context.runOnClient(client -> client.options.hideGui = true);
         run(context, "gamemode spectator @p");
 
         // ---- the dragon must be waiting in the real lair when a player arrives the way /panch locate sends them

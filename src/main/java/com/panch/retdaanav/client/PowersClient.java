@@ -140,10 +140,13 @@ public final class PowersClient {
             p.setDeltaMovement(v.x + ahead.x * 0.24, Math.max(v.y, 0) * 0.3 + 0.66, v.z + ahead.z * 0.24);
             ClientPlayNetworking.send(new Powers.Press(Powers.FLAP));
             p.playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.6F, 1.5F);
-        } else if (can && jump && v.y < 0) {
+        } else if (can && jump && (f.glide || v.y < 0)) {
             glide = true;
             float pitch = p.getXRot();
-            double vy = v.y, pace = Math.max(speed, 0.18);
+            // while gliding, what we read back has already had a tick of gravity and drag: undo them, or the
+            // glide would sink three times faster than meant
+            double vy = f.glide ? v.y / 0.98 + 0.08 : v.y;
+            double pace = Math.max(f.glide ? speed / 0.91 : speed, 0.18);
             if (pitch > 12) {
                 double dive = (pitch - 12) / 78;
                 vy += (-0.14 - 1.05 * dive - vy) * 0.12;
@@ -159,7 +162,8 @@ public final class PowersClient {
             }
             stamina = Math.max(0, stamina - 0.12F);
             // the body turns faster than its weight
-            double vx = v.x + (ahead.x * pace - v.x) * 0.14, vz = v.z + (ahead.z * pace - v.z) * 0.14;
+            double ox = f.glide ? v.x / 0.91 : v.x, oz = f.glide ? v.z / 0.91 : v.z;
+            double vx = ox + (ahead.x * pace - ox) * 0.14, vz = oz + (ahead.z * pace - oz) * 0.14;
             p.setDeltaMovement(vx, vy, vz);
             if (p.tickCount % 28 == 0) {
                 p.playSound(SoundEvents.ELYTRA_FLYING, 0.12F * (float) Math.min(1, pace), 1.2F);
