@@ -229,7 +229,8 @@ final class WingRig {
         float y = v.y;
         float x2 = (float) (x * Math.cos(sweep) - y * Math.sin(sweep));
         float y2 = (float) (x * Math.sin(sweep) + y * Math.cos(sweep));
-        return new Vector3f(side * (x2 + 0.09F), 0.28F - z, 0.19F + y2);
+        // the root of the arm (z = -0.35) sits between the shoulder blades, 0.27 below the neck
+        return new Vector3f(side * (x2 + 0.09F), -0.08F - z, 0.17F + y2);
     }
 
     /** side +1 or -1; the texture is 8 wide, two high: skin colours above, bone colours below */
@@ -247,6 +248,9 @@ final class WingRig {
             quad(matrix, out, verts[cell[0]], verts[cell[1]], verts[cell[2]], verts[cell[3]], (cell[4] + 0.5F) / 8, 0.25F, light);
         }
         Box box = new Box(matrix, out, pose, side, light);
+        // a joint growing out of the back, meeting its twin over the spine
+        box.bone(new Vector3f(at[A]).add(-0.09F, 0, 0), new Vector3f(at[A]).add(0.03F, 0, 0), 0.12F, 0.12F, 1, 2);
+        box.bone(new Vector3f(at[A]).add(0, -0.08F, 0), at[A], 0.1F, 0.1F, 1, 5);
         box.bone(at[A], at[B], 0.085F, 0.11F, 4, 1);
         box.bone(at[B], at[W], 0.108F, 0.092F, 4, 2);
         int[][] fingers = {{J1, T1}, {J2, T2}, {J3, T3}};

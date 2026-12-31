@@ -118,11 +118,8 @@ public class Shots implements FabricClientGameTest {
         });
         context.waitTicks(40);
         context.takeScreenshot("wings_rest");
-        run(context, "summon armor_stand 194 -60 198 {Tags:[\"cam\"],Invisible:1b,NoGravity:1b,Marker:1b}");
-        context.waitTicks(10);
-        side(context, -4.0, -3.5);
-        context.takeScreenshot("wings_rest_side");
-        own(context);
+        turned(context, 90, "wings_rest_side");
+        turned(context, 45, "wings_rest_angle");
         context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
         context.waitTicks(10);
         context.takeScreenshot("wings_rest_front");
@@ -134,10 +131,9 @@ public class Shots implements FabricClientGameTest {
         run(context, "tp @p 200 -59 200 0 8");
         context.waitTicks(10);
         run(context, "execute as @p run panch wings storm");
-        side(context, -9.0, 3.0);
         for (int i = 0; i < 9; i++) {
             context.waitTicks(i == 0 ? 8 : 11);
-            context.takeScreenshot("storm" + i);
+            turned(context, 50, "storm" + i);
             System.out.println("PROBE feathers=" + context.computeOnClient(client -> {
                 int n = 0;
                 for (var e : client.level.entitiesForRendering()) {
@@ -149,7 +145,6 @@ public class Shots implements FabricClientGameTest {
             }));
         }
         context.waitTicks(40);
-        own(context);
         run(context, "data get entity @e[tag=dummy,limit=1] Health");
         System.out.println("PROBE golem " + context.computeOnClient(client -> {
             for (var e : client.level.entitiesForRendering()) {
@@ -164,9 +159,7 @@ public class Shots implements FabricClientGameTest {
         context.getInput().holdKey(options -> options.keySprint);
         for (int i = 0; i < 3; i++) {
             context.waitTicks(12);
-            side(context, -5.0, 1.0);
-            context.takeScreenshot("wings_dash" + i);
-            own(context);
+            turned(context, 60, "wings_dash" + i);
         }
         context.getInput().releaseKey(options -> options.keyUp);
         context.getInput().releaseKey(options -> options.keySprint);
@@ -209,28 +202,15 @@ public class Shots implements FabricClientGameTest {
         System.out.println("PROBE done");
     }
 
-    /** Look at the player from beside them, through an armor stand (x blocks across, z along). */
-    private static void side(ClientGameTestContext context, double x, double z) {
+    /** Photograph the player with the body turned away from the camera's line, to see it from the side. */
+    private static void turned(ClientGameTestContext context, float degrees, String name) {
         context.runOnClient(client -> {
-            for (var e : client.level.entitiesForRendering()) {
-                if (e instanceof net.minecraft.world.entity.decoration.ArmorStand stand) {
-                    var p = client.player;
-                    double px = p.getX() + x, py = p.getY() + 0.3, pz = p.getZ() + z;
-                    float yaw = (float) Math.toDegrees(Math.atan2(x, -z));
-                    stand.snapTo(px, py, pz, yaw, 8.0F);
-                    stand.setYHeadRot(yaw);
-                    client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-                    client.setCameraEntity(stand);
-                }
-            }
+            var p = client.player;
+            float yaw = p.getYRot() + degrees;
+            p.yBodyRot = p.yBodyRotO = yaw;
+            p.yHeadRot = p.yHeadRotO = yaw;
         });
-    }
-
-    private static void own(ClientGameTestContext context) {
-        context.runOnClient(client -> {
-            client.setCameraEntity(client.player);
-            client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
-        });
+        context.takeScreenshot(name);
     }
 
     /** Which animation each creature is playing, for the log. */
