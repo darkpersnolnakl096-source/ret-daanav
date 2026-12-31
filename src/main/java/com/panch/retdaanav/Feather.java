@@ -70,7 +70,8 @@ public class Feather extends Entity {
     public void tick() {
         super.tick();
         if (!(this.level() instanceof ServerLevel level)) {
-            if (!stuck()) {
+            // no trail right at the hands: seen from behind it piles up over the thrower's head
+            if (!stuck() && this.tickCount > 3 && this.tickCount % 2 == 0) {
                 Vec3 p = this.position();
                 this.level().addParticle(ParticleTypes.SMALL_FLAME, p.x, p.y, p.z, 0, 0, 0);
                 if (great()) {

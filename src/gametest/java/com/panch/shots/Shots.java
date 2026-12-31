@@ -110,11 +110,19 @@ public class Shots implements FabricClientGameTest {
         look(context, 200, -60, 200, 200, -59, 220);
         run(context, "kill @e[type=!player]");
         run(context, "execute as @p run panch wings");
-        dummy(context, 200, -60, 214);
-        run(context, "data merge entity @e[tag=dummy,limit=1] {NoAI:1b}");
+        run(context, "summon iron_golem 200 -60 214 {NoAI:1b,PersistenceRequired:1b,Tags:[\"dummy\"]}");
         context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        context.runOnClient(client -> {
+            client.player.getAbilities().flying = false;
+            client.player.onUpdateAbilities();
+        });
         context.waitTicks(40);
         context.takeScreenshot("wings_rest");
+        run(context, "summon armor_stand 194 -60 198 {Tags:[\"cam\"],Invisible:1b,NoGravity:1b,Marker:1b}");
+        context.waitTicks(10);
+        side(context, -4.0, -3.5);
+        context.takeScreenshot("wings_rest_side");
+        own(context);
         context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
         context.waitTicks(10);
         context.takeScreenshot("wings_rest_front");
@@ -126,6 +134,7 @@ public class Shots implements FabricClientGameTest {
         run(context, "tp @p 200 -59 200 0 8");
         context.waitTicks(10);
         run(context, "execute as @p run panch wings storm");
+        side(context, -9.0, 3.0);
         for (int i = 0; i < 9; i++) {
             context.waitTicks(i == 0 ? 8 : 11);
             context.takeScreenshot("storm" + i);
@@ -140,6 +149,7 @@ public class Shots implements FabricClientGameTest {
             }));
         }
         context.waitTicks(40);
+        own(context);
         run(context, "data get entity @e[tag=dummy,limit=1] Health");
         System.out.println("PROBE golem " + context.computeOnClient(client -> {
             for (var e : client.level.entitiesForRendering()) {
@@ -152,7 +162,12 @@ public class Shots implements FabricClientGameTest {
         // fast flight
         context.getInput().holdKey(options -> options.keyUp);
         context.getInput().holdKey(options -> options.keySprint);
-        shots(context, "wings_dash", 3, 10);
+        for (int i = 0; i < 3; i++) {
+            context.waitTicks(12);
+            side(context, -5.0, 1.0);
+            context.takeScreenshot("wings_dash" + i);
+            own(context);
+        }
         context.getInput().releaseKey(options -> options.keyUp);
         context.getInput().releaseKey(options -> options.keySprint);
         context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
@@ -192,6 +207,30 @@ public class Shots implements FabricClientGameTest {
         context.takeScreenshot("map_zoom");
         context.runOnClient(client -> client.setScreen(null));
         System.out.println("PROBE done");
+    }
+
+    /** Look at the player from beside them, through an armor stand (x blocks across, z along). */
+    private static void side(ClientGameTestContext context, double x, double z) {
+        context.runOnClient(client -> {
+            for (var e : client.level.entitiesForRendering()) {
+                if (e instanceof net.minecraft.world.entity.decoration.ArmorStand stand) {
+                    var p = client.player;
+                    double px = p.getX() + x, py = p.getY() + 0.3, pz = p.getZ() + z;
+                    float yaw = (float) Math.toDegrees(Math.atan2(x, -z));
+                    stand.snapTo(px, py, pz, yaw, 8.0F);
+                    stand.setYHeadRot(yaw);
+                    client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                    client.setCameraEntity(stand);
+                }
+            }
+        });
+    }
+
+    private static void own(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            client.setCameraEntity(client.player);
+            client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        });
     }
 
     /** Which animation each creature is playing, for the log. */
