@@ -18,5 +18,7 @@
  "key.retdaanav.featherstorm": "Featherstorm",
  "entity.retdaanav.ember_feather": "Ember Feather",
  "key.retdaanav.map": "World map",
- "key.retdaanav.map_zoom": "Corner map zoom / hide"
+ "key.retdaanav.map_zoom": "Corner map zoom / hide",
+ "key.category.retdaanav.hero": "Dragonreach Hero",
+ "key.retdaanav.stats": "Stats"
 }

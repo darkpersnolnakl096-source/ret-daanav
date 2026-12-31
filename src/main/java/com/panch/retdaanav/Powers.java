@@ -25,13 +25,15 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Powers won from the great beasts. The first: the Dragon's wings, and with them Featherstorm (G). */
 public final class Powers {
     public static final int CAST_TICKS = 120, COOLDOWN = 240;
-    public static final int TOGGLE = 0, STORM = 1;
+    public static final int TOGGLE = 0, STORM = 1, GLIDE = 2, GLIDE_END = 3, FLAP = 4;
     private static final int NONE = 0, OWNED = 1, WORN = 2;
 
     private static final AttachmentType<Integer> WINGS = AttachmentRegistry.create(
@@ -40,8 +42,9 @@ public final class Powers {
     /** ticks since a cast began, per caster */
     private static final Map<UUID, Integer> CASTING = new HashMap<>();
     private static final Map<UUID, Long> READY_AT = new HashMap<>();
-    /** players who can fly only because of the wings */
-    private static final Map<UUID, Boolean> LENT_FLIGHT = new HashMap<>();
+    /** players gliding, and when each last beat the wings */
+    private static final Set<UUID> GLIDING = new HashSet<>();
+    private static final Map<UUID, Long> BEAT = new HashMap<>();
 
     /** client to server: a key was pressed */
     public record Press(int what) implements CustomPacketPayload {
@@ -76,6 +79,8 @@ public final class Powers {
                 toggle(context.player());
             } else if (payload.what() == STORM) {
                 storm(context.player());
+            } else {
+                flight(context.player(), payload.what());
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(Powers::tick);
@@ -94,7 +99,7 @@ public final class Powers {
     public static void grant(ServerPlayer player) {
         player.setAttached(WINGS, WORN);
         player.displayClientMessage(Component.literal(
-                "Dragon Wings unlocked!  [V] wear / stow   [G] Featherstorm   double jump: fly")
+                "Dragon Wings unlocked!  [V] wear / stow   [G] Featherstorm   jump again in the air: flap, hold: glide")
                 .withStyle(ChatFormatting.GOLD), false);
         ((ServerLevel) player.level()).playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.8F, 1.3F);
@@ -130,9 +135,37 @@ public final class Powers {
             return;
         }
         CASTING.put(player.getUUID(), 0);
-        READY_AT.put(player.getUUID(), now + CAST_TICKS + COOLDOWN);
+        READY_AT.put(player.getUUID(), now + CAST_TICKS + Math.round(COOLDOWN * Hero.cooldownFactor(player)));
         say(player, "FEATHERSTORM");
         send(player);
+    }
+
+    private static void flight(ServerPlayer player, int what) {
+        if (player.getAttachedOrElse(WINGS, NONE) != WORN) {
+            return;
+        }
+        if (what == GLIDE) {
+            GLIDING.add(player.getUUID());
+        } else if (what == GLIDE_END) {
+            GLIDING.remove(player.getUUID());
+        } else if (what == FLAP) {
+            long now = player.level().getGameTime();
+            if (now - BEAT.getOrDefault(player.getUUID(), -100L) < 6 && now >= BEAT.getOrDefault(player.getUUID(), 0L)) {
+                return;
+            }
+            BEAT.put(player.getUUID(), now);
+            player.resetFallDistance();
+            player.causeFoodExhaustion(0.4F);
+            ((ServerLevel) player.level()).playSound(player, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.6F, 1.5F);
+        }
+        send(player);
+    }
+
+    /** carried by the wings: gliding, or just after a beat */
+    public static boolean aloft(ServerPlayer player) {
+        long since = player.level().getGameTime() - BEAT.getOrDefault(player.getUUID(), -1000L);
+        return GLIDING.contains(player.getUUID()) || since >= 0 && since < 40;
     }
 
     private static void say(ServerPlayer player, String text) {
@@ -141,7 +174,7 @@ public final class Powers {
 
     private static void send(ServerPlayer player) {
         Sync sync = new Sync(player.getId(), player.getAttachedOrElse(WINGS, NONE) == WORN,
-                player.getAbilities().flying, CASTING.getOrDefault(player.getUUID(), -1));
+                player.getAbilities().flying || aloft(player), CASTING.getOrDefault(player.getUUID(), -1));
         ServerPlayNetworking.send(player, sync);
         for (ServerPlayer other : PlayerLookup.tracking(player)) {
             if (other != player) {
@@ -154,16 +187,19 @@ public final class Powers {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             UUID id = player.getUUID();
             boolean worn = player.getAttachedOrElse(WINGS, NONE) == WORN;
-            boolean own = player.isCreative() || player.isSpectator();
             var abilities = player.getAbilities();
-            if (worn && !own && !abilities.mayfly) {
-                abilities.mayfly = true;
-                LENT_FLIGHT.put(id, true);
-                player.onUpdateAbilities();
-            } else if (!worn && LENT_FLIGHT.remove(id) != null && !own) {
+            // the wings give no creative flight (an earlier version did, and it may be saved on the player)
+            if (player.getAttachedOrElse(WINGS, NONE) != NONE && !player.isCreative() && !player.isSpectator()
+                    && abilities.mayfly) {
                 abilities.mayfly = false;
                 abilities.flying = false;
                 player.onUpdateAbilities();
+            }
+            if (!worn || player.onGround() || player.isInWater()) {
+                GLIDING.remove(id);
+            }
+            if (GLIDING.contains(id)) {
+                player.resetFallDistance();
             }
             Integer cast = CASTING.get(id);
             if (cast != null) {

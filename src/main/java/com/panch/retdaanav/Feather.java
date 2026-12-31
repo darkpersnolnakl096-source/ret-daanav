@@ -151,7 +151,7 @@ public class Feather extends Entity {
 
     private void strike(ServerLevel level, LivingEntity victim, float damage) {
         victim.invulnerableTime = 0; // a barrage: every feather counts
-        victim.hurtServer(level, level.damageSources().playerAttack(this.owner), damage);
+        victim.hurtServer(level, level.damageSources().playerAttack(this.owner), damage * Hero.abilityPower(this.owner));
     }
 
     private void burst(ServerLevel level, Vec3 at) {

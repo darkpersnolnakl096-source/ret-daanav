@@ -27,6 +27,11 @@ public class WingLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
         }
         float partial = state.ageInTicks - (float) Math.floor(state.ageInTicks);
         WingRig.Pose pose = pose(f, state.ageInTicks / 20.0F, partial);
+        // one hard beat: up high, then a long push down
+        float beat = f.flap(partial);
+        if (beat < 18) {
+            pose = pose.mix(WingRig.flap(beat / 18 * WingRig.PERIOD), Math.min(1, (18 - beat) / 6));
+        }
         poses.pushPose();
         this.getParentModel().body.translateAndRotate(poses);
         collector.submitCustomGeometry(poses, RenderTypes.entityCutoutNoCull(TEXTURE), (matrix, out) -> {

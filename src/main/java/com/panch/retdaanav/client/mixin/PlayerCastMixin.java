@@ -27,6 +27,15 @@ public class PlayerCastMixin {
             model.rightLeg.xRot *= 1 - fast;
             model.leftLeg.xRot *= 1 - fast;
         }
+        float beat = f.flap(partial);
+        if (beat < 14 && f.air(partial) > 0.05F) {
+            // the arms drive down with the wings and the knees draw up
+            float push = (float) Math.sin(Math.PI * beat / 14);
+            model.rightArm.zRot += 0.7F * push * (1 - fast);
+            model.leftArm.zRot -= 0.7F * push * (1 - fast);
+            model.rightLeg.xRot -= 0.6F * push;
+            model.leftLeg.xRot -= 0.35F * push;
+        }
         if (cast < 0) {
             return;
         }

@@ -38,8 +38,23 @@ public final class PanchCommand {
                         Powers.storm(context.getSource().getPlayerOrException());
                         return 1;
                     }));
+            var quest = Commands.literal("quest").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .executes(context -> {
+                        var player = context.getSource().getPlayerOrException();
+                        Hero.summonMaster(context.getSource().getLevel(), player.blockPosition().relative(player.getDirection(), 2));
+                        return 1;
+                    })
+                    .then(Commands.literal("talk").executes(context -> {
+                        Hero.talk(context.getSource().getPlayerOrException());
+                        return 1;
+                    }));
+            var points = Commands.literal("points").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .executes(context -> {
+                        Hero.give(context.getSource().getPlayerOrException(), 50);
+                        return 1;
+                    });
             dispatcher.register(Commands.literal("panch").executes(PanchCommand::list)
-                    .then(locate).then(check).then(bulao).then(wings));
+                    .then(locate).then(check).then(bulao).then(wings).then(quest).then(points));
         });
     }
 

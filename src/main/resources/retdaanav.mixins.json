@@ -1,7 +1,18 @@
 {
-  "required": true,
-  "package": "com.panch.retdaanav.client.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "client": ["AtmosphericFogMixin", "FogColorMixin", "PlayerCastMixin", "PlayerLeanMixin"],
-  "injectors": { "defaultRequire": 1 }
+ "required": true,
+ "package": "com.panch.retdaanav.client.mixin",
+ "compatibilityLevel": "JAVA_21",
+ "client": [
+  "AtmosphericFogMixin",
+  "FogColorMixin",
+  "PlayerCastMixin",
+  "PlayerLeanMixin",
+  "FlightFovMixin"
+ ],
+ "injectors": {
+  "defaultRequire": 1
+ },
+ "mixins": [
+  "GlideKickMixin"
+ ]
 }

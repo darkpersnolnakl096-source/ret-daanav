@@ -95,6 +95,7 @@ public class RetDaanavMod implements ModInitializer {
         FEATHER = register("ember_feather", EntityType.Builder.<Feather>of(Feather::new, MobCategory.MISC)
                 .sized(0.3F, 0.3F).noSave().clientTrackingRange(6).updateInterval(1));
         Powers.register();
+        Hero.register();
         spawns();
         BossHomes.register();
         PanchCommand.register();

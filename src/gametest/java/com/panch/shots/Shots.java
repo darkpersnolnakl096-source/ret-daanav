@@ -167,6 +167,49 @@ public class Shots implements FabricClientGameTest {
         run(context, "kill @e[type=!player]");
         run(context, "gamemode spectator @p");
 
+        // ---- the medieval HUD, stat points, a quest, and weighted flight
+        run(context, "kill @e[type=!player]");
+        run(context, "gamemode survival @p");
+        look(context, 300, -60, 300, 300, -59, 320);
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        run(context, "execute as @p run panch points");
+        run(context, "execute as @p run panch quest talk");
+        context.waitTicks(20);
+        context.takeScreenshot("hud_survival");
+        context.runOnClient(client -> {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.panch.retdaanav.Hero.Spend(0, 20));
+            client.setScreen(new com.panch.retdaanav.client.HeroClient.Stats());
+        });
+        context.waitTicks(20);
+        context.takeScreenshot("stats_menu");
+        System.out.println("PROBE maxhealth=" + context.computeOnClient(client -> client.player.getMaxHealth()));
+        context.runOnClient(client -> client.setScreen(null));
+        for (net.minecraft.client.CameraType view : new net.minecraft.client.CameraType[]{
+                net.minecraft.client.CameraType.FIRST_PERSON, net.minecraft.client.CameraType.THIRD_PERSON_BACK}) {
+            String tag = view == net.minecraft.client.CameraType.FIRST_PERSON ? "fp" : "tp";
+            run(context, "tp @p 300 -20 300 0 5");
+            context.runOnClient(client -> client.options.setCameraType(view));
+            context.waitTicks(6);
+            context.getInput().holdKey(options -> options.keyJump);
+            for (int i = 0; i < 4; i++) {
+                context.waitTicks(i == 0 ? 4 : 9);
+                context.takeScreenshot("glide_" + tag + i);
+                System.out.println("PROBE glide " + tag + context.computeOnClient(client -> " y=" + client.player.getY()
+                        + " vy=" + client.player.getDeltaMovement().y));
+            }
+            context.getInput().releaseKey(options -> options.keyJump);
+            context.waitTicks(2);
+            context.getInput().holdKey(options -> options.keyJump);
+            context.waitTicks(4);
+            context.takeScreenshot("beat_" + tag);
+            System.out.println("PROBE beat " + tag + context.computeOnClient(client -> " y=" + client.player.getY()
+                    + " vy=" + client.player.getDeltaMovement().y));
+            context.getInput().releaseKey(options -> options.keyJump);
+            context.waitTicks(40);
+        }
+        context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        run(context, "gamemode spectator @p");
+
         // ---- the dragon must be waiting in the real lair when a player arrives the way /panch locate sends them
         run(context, "tp @p 2900 219 -2924 facing 2900 232 -2994");
         context.waitTicks(400);
